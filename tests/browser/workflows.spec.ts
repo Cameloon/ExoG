@@ -88,6 +88,27 @@ for (const [role, path, title] of [
   });
 }
 
+test("accent picker only lives in the header dropdown and keeps its horizontal bar style", async ({ page }) => {
+  await page.goto("/start");
+  await expect(page.getByRole("group", { name: "Akzentfarbe wählen" })).toHaveCount(0);
+  const trigger = page.getByRole("button", { name: "Akzentfarbe wählen" });
+  await trigger.click();
+  const group = page.getByRole("group", { name: "Akzentfarbe wählen" });
+  await expect(group).toBeVisible();
+  const [triggerBox, groupBox] = [await trigger.boundingBox(), await group.boundingBox()];
+  expect(triggerBox && groupBox).toBeTruthy();
+  expect(Math.abs(triggerBox!.x + triggerBox!.width / 2 - (groupBox!.x + groupBox!.width / 2))).toBeLessThan(2);
+  await page.screenshot({ path: "test-results/ux/accent-picker.png" });
+  await group.getByRole("button", { name: "Lila" }).click();
+  await expect(page.locator("[data-acc]").first()).toHaveAttribute("data-acc", "lila");
+  await expect(group).toBeHidden();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await trigger.click();
+  await expect(group).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
+  await page.screenshot({ path: "test-results/ux/accent-picker-mobile.png" });
+});
+
 test("authority triage uses a mobile list-detail flow", async ({ page }) => {
   await setup(page, "behoerde");
   await page.setViewportSize({ width: 375, height: 812 });
@@ -109,9 +130,9 @@ test("admin starts at application review and opens details as a mobile screen", 
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Sentinel-Anträge" })).toBeVisible();
   await expect(page.getByLabel("Rolle")).toBeHidden();
-  await page.getByText(/Weitere Verwaltungsaufgaben/).click();
+  await page.getByText(/Einrichtungen, Adressen & Rollen/).click();
   await expect(page.getByLabel("Rolle")).toBeVisible();
-  await page.getByText(/Weitere Verwaltungsaufgaben/).click();
+  await page.getByText(/Einrichtungen, Adressen & Rollen/).click();
   const application = page.getByRole("button", { name: /Test Person/ }).first();
   await application.click();
   await expect(page.getByRole("heading", { name: "Test Person", level: 2 })).toBeVisible();

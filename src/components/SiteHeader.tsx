@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/hooks/auth-context";
 import { appNavigation } from "@/lib/app-navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AccentThemeMenu } from "@/components/AccentThemeMenu";
 
 export const SiteHeader = () => {
   const { t } = useTranslation();
@@ -57,8 +58,9 @@ export const SiteHeader = () => {
         </nav>
         <div className="flex items-center gap-3">
           <ThemeToggle />
+          <AccentThemeMenu />
           {user ? (
-            <Button variant="ghost" size="sm" onClick={() => signOut()}>{t("nav.signOut")}</Button>
+            <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => signOut()}>{t("nav.signOut")}</Button>
           ) : (
             <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
               <Link to="/auth">{t("nav.signIn")}</Link>

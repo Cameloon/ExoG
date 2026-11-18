@@ -387,10 +387,19 @@ const Admin = () => {
         <span className="eyebrow">§ Admin</span>
         <h1 className="font-editorial mt-4 text-4xl md:text-5xl">{t("admin.title")}</h1>
         <p className="mt-3 text-muted-foreground">{t("admin.subtitle")}</p>
+        <nav aria-label="Bereiche der Administration" className="mt-6 flex flex-wrap gap-px bg-border">
+          {[
+            ["#admin-tasks", "Einrichtungen & Rollen"],
+            ["#sentinel-applications", "Sentinel-Anträge"],
+            ["#admin-change-log", "Änderungsprotokoll"],
+          ].map(([href, label]) => (
+            <a key={href} href={href} className="bg-surface px-4 py-3 font-mono text-[10px] uppercase tracking-[0.16em] text-foreground hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{label}</a>
+          ))}
+        </nav>
 
-        <details className="mt-8" open={openAdminTasks > 0}>
+        <details id="admin-tasks" className="mt-8 scroll-mt-24" open={openAdminTasks > 0}>
           <summary className="cursor-pointer border border-border bg-surface px-6 py-4 font-mono text-xs uppercase tracking-[0.18em]">
-            Weitere Verwaltungsaufgaben <span className="ml-2 text-muted-foreground">· {openAdminTasks} offen</span>
+            Einrichtungen, Adressen &amp; Rollen <span className="ml-2 text-muted-foreground">· {openAdminTasks} offen</span>
           </summary>
           <div className="space-y-8 pt-4">
         {/* Shelter confirmation queue */}
@@ -500,7 +509,7 @@ const Admin = () => {
         </details>
 
         {/* Filter */}
-        <h2 className="mt-8 text-xl tracking-tight">Sentinel-Anträge</h2>
+        <h2 id="sentinel-applications" className="mt-8 scroll-mt-24 text-xl tracking-tight">Sentinel-Anträge</h2>
         <div className={`mt-4 flex flex-wrap gap-2 ${mobileDetailOpen ? "hidden lg:flex" : ""}`}>
           {([
             ["all", t("admin.filterAll")],
@@ -712,7 +721,7 @@ const Admin = () => {
         </Dialog>
 
         {/* Custody-table change log (trigger-written, append-only) */}
-        <div className="mt-10 border border-border bg-surface p-6">
+        <div id="admin-change-log" className="mt-10 scroll-mt-24 border border-border bg-surface p-6">
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-primary">
             Änderungsprotokoll · Custody-Tabellen
           </p>

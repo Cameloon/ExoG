@@ -149,7 +149,7 @@ export const LandingV2 = () => {
   const [audience, setAudience] = useState<"beh" | "sen">("sen");
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
-  const { accent: acc, setAccent: setAcc } = useAccentTheme();
+  const { accent: acc } = useAccentTheme();
   const [showFx, setShowFx] = useState(false);
   const [isDark, setIsDark] = useState(() =>
     typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : true,
@@ -218,28 +218,6 @@ export const LandingV2 = () => {
     <div className="v2scope min-h-screen overflow-x-clip antialiased" data-acc={acc}>
       <style>{V2_CSS}</style>
       <SiteHeader />
-
-      <div className="border-b border-border">
-        <div className="container flex flex-wrap items-center justify-end gap-x-4 gap-y-2 py-2">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="flex flex-wrap items-center gap-1   border border-border p-0.5 font-mono text-[10px] uppercase tracking-[0.15em]" role="group" aria-label="Akzentfarbe wählen">
-              {(["orange", "lila", "mono", "forest", "lagoon"] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => setAcc(v)}
-                  aria-pressed={acc === v}
-                  title={v === "mono" ? "Graphit — bklit chart tokens" : v === "forest" ? "Forest — bklit teal" : v === "lagoon" ? "Lagoon — bklit cyan" : v}
-                  className={`flex items-center gap-1.5   px-2.5 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${acc === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-                >
-                  <span className="h-2 w-2  " style={{ background: v === "orange" ? "#eab308" : v === "lila" ? "#818cf8" : v === "mono" ? "#a1a1aa" : v === "forest" ? "#14b8a6" : "#06b6d4" }} aria-hidden />
-                  {v === "mono" ? "graphit" : v}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
 
       <main id="main">
         {/* ── HERO ── */}

@@ -28,7 +28,7 @@ import { BUNDESLAENDER } from "@/lib/germanRegions";
 import { fetchWardInterests, setInterestStatus } from "@/lib/shelters";
 import { QuestionnaireBlock } from "@/components/QuestionnaireBlock";
 
-type Tab = "profil" | "tiere" | "netzwerk";
+type Tab = "uebersicht" | "profil" | "tiere" | "netzwerk";
 
 type ApplicantApp = {
   full_name: string;
@@ -305,17 +305,19 @@ const Shelters = () => {
             <h1 className="font-editorial mt-2 text-4xl md:text-5xl">{shelter?.name ?? (isGov ? "Meine Behörde" : "Meine Einrichtung")}</h1>
             <p className="mt-3 text-muted-foreground">{shelter?.region ?? "—"}</p>
           </div>
-          <div className="flex gap-px bg-border">
+          <div className="flex flex-wrap gap-px bg-border">
             {([
+              ["uebersicht", "Übersicht (Alternative)", Building2],
               ["profil", "Profil", Building2],
               ["tiere", "Tiere", PawPrint],
               ["netzwerk", "Netzwerk", Network],
             ] as const).map(([id, lbl, Icon]) => (
               <button
                 key={id}
+                type="button"
                 aria-pressed={tab === id}
                 onClick={() => setTab(id)}
-                className={`flex items-center gap-2 bg-surface px-3 py-2 font-mono text-[10px] uppercase tracking-[0.2em] transition-colors ${
+                className={`flex min-h-11 items-center gap-2 bg-surface px-3 py-2 font-mono text-[10px] uppercase tracking-[0.2em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   tab === id ? "bg-surface-elevated text-primary" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -331,6 +333,47 @@ const Shelters = () => {
           </div>
         ) : (
           <div className="mt-10">
+            {tab === "uebersicht" && (
+              <section aria-labelledby="shelter-overview-title">
+                <h2 id="shelter-overview-title" className="text-xl tracking-tight">Was steht an?</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                  Alternative Ansicht für Aufgaben und offene Anfragen. Wähle einen Bereich, um dort weiterzuarbeiten.
+                </p>
+                <div className="mt-6 divide-y divide-border border border-border bg-surface">
+                  <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5">
+                    <div>
+                      <h3 className="text-sm font-medium">{shelter ? "Standortprofil prüfen" : "Standortprofil anlegen"}</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">Kontaktdaten, Region und Kapazitäten für die Zusammenarbeit pflegen.</p>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setTab("profil")}>Zum Profil</Button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5">
+                    <div>
+                      <h3 className="text-sm font-medium">Tiere verwalten</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">Bestand ansehen, Tiere aufnehmen und Angaben bearbeiten.</p>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setTab("tiere")}>Zu den Tieren</Button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5">
+                    <div>
+                      <h3 className="text-sm font-medium">Anfragen bearbeiten</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {interests.filter((item) => item.status === "open" || item.status === "shortlisted").length} Tieranfragen und {requests.filter((item) => item.status === "open").length} Sentinel-Anfragen offen.
+                      </p>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setTab("netzwerk")}>Zum Netzwerk</Button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5">
+                    <div>
+                      <h3 className="text-sm font-medium">Pflege dokumentieren</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">Aufgaben, Pflegeeinträge und Dokumente im Pflegebereich bearbeiten.</p>
+                    </div>
+                    <Button asChild variant="outline" size="sm"><Link to="/care">Zum Pflegebereich</Link></Button>
+                  </div>
+                </div>
+                {canBrowseSentinels && <Button asChild variant="ghost" className="mt-5"><Link to="/sentinels">Sentinels finden</Link></Button>}
+              </section>
+            )}
             {tab === "profil" && (
               <ShelterProfileForm
                 shelter={shelter}
