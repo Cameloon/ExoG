@@ -16,6 +16,7 @@ export const SiteHeader = () => {
   const auth = useAuth();
   const { user, signOut } = auth;
   const [mobileOpen, setMobileOpen] = useState(false);
+  if (location.pathname.startsWith("/workspace")) return null;
 
   // Logged-out: public landing/marketing nav. Logged-in: role-based app nav
   // (replaces the landing links, like a normal web-app). Logo still → home.

@@ -9,6 +9,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     role, isAdmin: role === "admin", isBehoerde: role === "behoerde", isEinrichtung: role === "einrichtung",
     isSentinel: role === "sentinel", isExpert: expert,
     canBrowseSentinels: dual || ["admin","behoerde","einrichtung"].includes(role),
-    region: "Berlin", loading: false, signOut: async () => {},
+    region: localStorage.getItem("test-region") ?? "Berlin", loading: false, signOut: async () => {},
   }}>{children}</AuthContext.Provider>;
 }

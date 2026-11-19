@@ -1,14 +1,21 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useState } from "react";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { PageLoader } from "@/components/ui/loading-snake";
 import { useAuth } from "@/hooks/auth-context";
+import { WorkspaceNavigationGuardContext } from "@/components/workspace/navigation-guard";
 import { wardToCase, type WardRow } from "@/lib/care-logs";
 const DocumentsHub = lazy(() => import("@/components/dashboard/DocumentsHub").then((module) => ({ default: module.DocumentsHub })));
 
 export function WardDocumentsDialog({ ward, onClose, returnFocus }: { ward: WardRow; onClose: () => void; returnFocus: HTMLElement | null }) {
   const { user, region, isBehoerde } = useAuth();
+  const workspaceNavigation = useContext(WorkspaceNavigationGuardContext);
   const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    if (!workspaceNavigation) return;
+    return workspaceNavigation.register(() => !dirty
+      || window.confirm("Nicht heruntergeladene Dokumentangaben verwerfen?"));
+  }, [dirty, workspaceNavigation]);
   const actor = {
     name: user?.displayName ?? "", region: region ?? "", tier: "S1" as const, joined: "", reactionMinutes: 0,
     contact: { email: user?.email ?? "", phone: "", address: "" }, capacity: { used: 0, total: 0 }, cases: [],

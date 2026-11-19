@@ -29,6 +29,8 @@ export type WardRow = {
   urgency?: string;
   placement_type?: "endstelle" | "pflegestelle";
   legal_custody?: boolean;
+  quarantine_status?: "unknown" | "in_quarantine" | "quarantine_safe" | "suspected" | null;
+  quarantine_until?: string | null;
 };
 
 const statusLabel: Record<string, string> = {
@@ -69,7 +71,7 @@ export async function fetchMyWards(client: Client, userId: string, page = 0, pag
   const from = page * pageSize;
   const { data, error } = await client
     .from("ward_listings")
-    .select("id, case_code, common_name, scientific_name, cites_listing, age_estimate, region, status, images, intake_type, origin_context, background, care_requirements, space_requirements, sex, size_estimate, urgency, placement_type, legal_custody")
+    .select("id, case_code, common_name, scientific_name, cites_listing, age_estimate, region, status, images, intake_type, origin_context, background, care_requirements, space_requirements, sex, size_estimate, urgency, placement_type, legal_custody, quarantine_status, quarantine_until")
     .eq("owner_id", userId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -20,6 +20,15 @@ const Datenschutz = lazy(() => import("./pages/Legal.tsx").then((m) => ({ defaul
 const AppShell = lazy(() => import("./AppShell.tsx"));
 
 const RouteFallback = () => <PageLoader label="Lade Seite" />;
+const router = createBrowserRouter([
+  { path: "/", element: <LandingV2 /> },
+  { path: "/start", element: <LandingV2 /> },
+  { path: "/v2", element: <LandingV2 /> },
+  { path: "/werte", element: <V2Scope><Werte /></V2Scope> },
+  { path: "/impressum", element: <V2Scope><Impressum /></V2Scope> },
+  { path: "/datenschutz", element: <V2Scope><Datenschutz /></V2Scope> },
+  { path: "/*", element: <AppShell /> },
+]);
 
 const ConfigMissing = () => (
   <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-8">
@@ -48,19 +57,9 @@ const App = () => {
         </a>
         <Toaster />
         <Sonner />
-        <BrowserRouter>
-          <Suspense fallback={<RouteFallback />}>
-            <Routes>
-              <Route path="/" element={<LandingV2 />} />
-              <Route path="/start" element={<LandingV2 />} />
-              <Route path="/v2" element={<LandingV2 />} />
-              <Route path="/werte" element={<V2Scope><Werte /></V2Scope>} />
-              <Route path="/impressum" element={<V2Scope><Impressum /></V2Scope>} />
-              <Route path="/datenschutz" element={<V2Scope><Datenschutz /></V2Scope>} />
-              <Route path="/*" element={<AppShell />} />
-            </Routes>
-          </Suspense>
-        </BrowserRouter>
+        <Suspense fallback={<RouteFallback />}>
+          <RouterProvider router={router} />
+        </Suspense>
       </TooltipProvider>
     </ThemeProvider>
   );

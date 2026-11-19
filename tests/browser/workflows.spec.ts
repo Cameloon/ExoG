@@ -5,9 +5,27 @@ import JSZip from "jszip";
 const ward = { id: "20000000-0000-0000-0000-000000000001", owner_id: "user_test", shelter_id: "shelter-1", case_code: "WARD-TEST", common_name: "Test-Bartagame", scientific_name: "Pogona vitticeps", cites_listing: "II", intake_type: "confiscated", origin_context: "", age_estimate: "3 Jahre", sex: "unbekannt", size_estimate: "", region: "Berlin", status: "available", urgency: "critical", images: [], background: "Testtier in Pflege", care_requirements: "Wärme", space_requirements: "Terrarium", placement_type: "pflegestelle", legal_custody: true, quarantine_status: "unknown", quarantine_until: null, lab_report_path: null, created_at: "2026-11-01T12:00:00Z" };
 const app = { id: "app-1", case_id: "ST-TEST", user_id: "user_test", full_name: "Test Person", email: "test@example.test", region: "Berlin", status: "approved", kyc_status: "verified", tier: "S4", capacity: JSON.stringify({ desert: 2 }), experience_years: 3, species_focus: "Agamen", motivation: "Pflege", pledge_data: {}, created_at: "2026-11-01T12:00:00Z" };
 const shelter = { id: "shelter-1", owner_id: "user_test", name: "Test-Einrichtung", kind: "shelter", region: "Berlin", lat: 52.52, lng: 13.405, created_at: "2026-11-01T12:00:00Z" };
+const phaseWards = [
+  { ...ward, id: "20000000-0000-0000-0000-000000000002", case_code: "WARD-REVIEW", common_name: "Test-Chamäleon", status: "under_review", urgency: "high" },
+  { ...ward, id: "20000000-0000-0000-0000-000000000003", case_code: "WARD-PLACED", common_name: "Test-Leguan", status: "placed", urgency: "standard" },
+  { ...ward, id: "20000000-0000-0000-0000-000000000004", case_code: "WARD-CLOSED", common_name: "Test-Agame", status: "withdrawn", urgency: "standard" },
+];
+const transferredWard = {
+  ...ward,
+  id: "20000000-0000-0000-0000-000000000005",
+  owner_id: "sentinel_other",
+  case_code: "WARD-MATCHED",
+  common_name: "Test-zugeordnetes Tier",
+  status: "placed",
+  urgency: "standard",
+};
 
-async function setup(page: Page, role: string, fail = "", profileEnclosures: unknown[] = [], incomingRequests: unknown[] = []) {
-  await page.addInitScript(({ role }) => { localStorage.setItem("test-role", role); localStorage.setItem("test-expert", "true"); }, { role });
+async function setup(page: Page, role: string, fail = "", profileEnclosures: unknown[] = [], incomingRequests: unknown[] = [], extraWards: unknown[] = [], region = "Berlin") {
+  await page.addInitScript(({ role, region }) => {
+    localStorage.setItem("test-role", role);
+    localStorage.setItem("test-expert", "true");
+    localStorage.setItem("test-region", region);
+  }, { role, region });
   const calls: { path: string; method: string; body: unknown }[] = [];
   let storedWard = { ...ward };
   let storedAssignmentRequests = incomingRequests as Record<string, unknown>[];
@@ -26,7 +44,15 @@ async function setup(page: Page, role: string, fail = "", profileEnclosures: unk
     try { body = request.postDataJSON(); } catch { /* binary upload */ }
     calls.push({ path, method: request.method(), body });
     if (request.method() === "OPTIONS") return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
-    const headers = { "access-control-allow-origin": "*", "content-type": "application/json" };
+    const headers: Record<string, string> = {
+      "access-control-allow-origin": "*",
+      "access-control-expose-headers": "Content-Range",
+      "content-type": "application/json",
+    };
+    if (request.method() === "HEAD") {
+      const count = (path === "sentinel_applications" && role === "admin") || (path === "ward_listings" && role === "sentinel") ? 1 : 0;
+      headers["content-range"] = count ? `0-${count - 1}/${count}` : "*/0";
+    }
     if (path === fail || `${path}:${request.method()}` === fail) return route.fulfill({ status: fail.includes(":") ? 400 : 503, headers, body: JSON.stringify({ message: "Test outage" }) });
     if (url.pathname.endsWith("/rpc/respond_authority_ward_assignment_request")) {
       storedAssignmentRequests = storedAssignmentRequests.filter((item) => item.id !== body?.p_id);
@@ -36,8 +62,19 @@ async function setup(page: Page, role: string, fail = "", profileEnclosures: unk
     if (url.pathname.includes("/storage/v1/object/") && request.method() === "POST") return route.fulfill({ status: 200, headers, body: JSON.stringify({ Key: url.pathname.split("/object/")[1] }) });
     if (url.pathname.includes("/storage/v1/object/") && request.method() === "GET") return route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=", "base64") });
     let data: unknown[] = ({
-      ward_listings: [storedWard],
+      ward_listings: [storedWard, ...extraWards],
       authority_ward_assignment_requests: storedAssignmentRequests,
+      duties: [
+        { id: "duty-test", case_code: "WARD-TEST", title: "Klimaprotokoll erfassen", category: "Klima", priority: "hoch", due_at: "2026-11-19T20:00:00Z", done: false },
+        { id: "duty-later", case_code: "WARD-TEST", title: "Vet-Telefonat · Statusupdate Kobra", category: "Medizin", priority: "hoch", due_at: "2026-11-21T14:00:00Z", done: false },
+      ],
+      care_logs: [{
+        id: "log-test-1", ward_id: ward.id, author_name: "Test Person", type: "Beobachtung",
+        note: "Tier aktiv, Temperatur im Zielbereich.",
+        rationale: "Verhalten ruhig und Futteraufnahme dokumentiert.",
+        metrics: { tempC: 27.5, humidity: 65, behavior: "ruhig" },
+        hash: "test-chain-001", created_at: "2026-11-18T09:30:00Z",
+      }],
       cites_species: [{ full_name: "Python regius", current_listing: "II" }, { full_name: "Testudo hermanni", current_listing: "II" }], sentinel_applications: [{ ...app, status: role === "user" ? "pending" : "approved" }],
       profiles: [{ id: "user_test", display_name: "Test Person", enclosures: profileEnclosures }],
       shelters: [shelter], shelter_directory: [shelter], shelter_contacts: [],
@@ -48,6 +85,16 @@ async function setup(page: Page, role: string, fail = "", profileEnclosures: unk
       sentinel_region_counts: [{ region: "Berlin", total: 1 }, { region: "Bayern", total: 1 }],
       identification_requests: [{ id: "request-1", common_name: "Unbekannte Agame", photos: [], description: "Bitte bestimmen", created_at: "2026-11-01T12:00:00Z", status: "open" }],
     } as Record<string, unknown[]>)[path] ?? [];
+    if (path === "ward_listings") {
+      const ownerId = url.searchParams.get("owner_id")?.replace(/^eq\./, "");
+      const shelterId = url.searchParams.get("shelter_id")?.replace(/^eq\./, "");
+      if (ownerId) data = data.filter((row) => (row as { owner_id?: string }).owner_id === ownerId);
+      if (shelterId) data = data.filter((row) => (row as { shelter_id?: string }).shelter_id === shelterId);
+    }
+    if (path === "care_logs" && url.searchParams.has("ward_id")) {
+      const wardId = url.searchParams.get("ward_id")?.replace(/^eq\./, "");
+      data = data.filter((row) => (row as { ward_id?: string }).ward_id === wardId);
+    }
     if (path === "sentinel_applications" && url.searchParams.get("status") === "eq.pending" && role !== "user") data = [{ ...app, status: "pending" }];
     if (request.method() !== "GET" && request.method() !== "HEAD" && !url.pathname.includes("/rpc/")) data = [{ id: "saved", ...body }];
     if (path === "ward_listings" && ["POST", "PATCH"].includes(request.method())) { storedWard = { ...storedWard, ...body }; data = [storedWard]; }
@@ -66,6 +113,12 @@ for (const [role, path, title] of [
     const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
     await setup(page, role); await page.emulateMedia({ reducedMotion: "reduce" }); await page.goto(path);
     await expect(page.locator("h1")).toContainText(title);
+    if (role === "einrichtung") {
+      await expect(page.getByRole("button", { name: "Übersicht (Alternative)" })).toBeVisible();
+      await page.getByRole("button", { name: "Übersicht (Alternative)" }).click();
+      await expect(page.getByRole("heading", { name: "Was steht an?" })).toBeVisible();
+      await page.getByRole("button", { name: "Profil", exact: true }).click();
+    }
     await expect(page.getByRole("button", { name: "Menü öffnen" })).toBeVisible();
     await page.getByRole("button", { name: "Menü öffnen" }).click();
     await expect(page.getByRole("navigation", { name: "Mobile Navigation" }).getByRole("link", { name: "Konto" })).toBeVisible();
@@ -78,6 +131,16 @@ for (const [role, path, title] of [
     for (const width of [768, 1024]) {
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${role} overflows at ${width}px`).toBeTruthy();
+    }
+    if (role === "sentinel") {
+      await page.goto("/workspace");
+      await expect(page).toHaveURL("/workspace");
+      await expect(page.getByRole("heading", { name: "Heute im Blick", level: 1 })).toBeVisible();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.screenshot({ path: ".impeccable/review/desktop.png", fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: ".impeccable/review/mobile.png", fullPage: true });
+      await page.goto(path);
     }
     await page.setViewportSize({ width: 1536, height: 1000 });
     await expect(page.getByRole("navigation", { name: "Hauptnavigation", exact: true })).toBeVisible();
@@ -154,6 +217,8 @@ test("approved animal workspace opens directly on its inventory", async ({ page 
   await expect(page.getByRole("searchbox", { name: "Wards durchsuchen" })).toBeVisible();
   await page.screenshot({ path: "test-results/ux/wards-workspace-mobile.png", fullPage: true });
 });
+
+// The retired phase/workbench-mode tests are replaced by native workspace journeys below.
 
 test("care outage never shows demo profile and offers retry", async ({ page }) => {
   await setup(page, "sentinel", "ward_listings"); await page.goto("/care");
@@ -452,4 +517,108 @@ test("opening an existing animal preserves its verified CITES classification", a
   await expect(page.getByLabel("Schutzstatus (aus Artverzeichnis)")).toHaveValue("II");
   await page.getByRole("button", { name: "Änderungen speichern", exact: true }).click();
   await expect.poll(() => calls.find((call) => call.path === "ward_listings" && call.method === "PATCH")?.body).toMatchObject({ cites_listing: "II" });
+});
+
+test("native workspace connects daily work, inventory, animal record and care", async ({ page }) => {
+  const calls = await setup(page,"einrichtung","",[],[],phaseWards);
+  await page.route("**/rpc/append_care_log",async route => { const data = route.request().postDataJSON(); calls.push({path:"append_care_log",method:"POST",body:data}); await route.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify([{id:"new-log",created_at:new Date().toISOString(),type:data.p_type,note:data.p_note,rationale:data.p_rationale,metrics:data.p_metrics,author_name:"Test Person",hash:"test-hash"}])}); });
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto("/workspace");
+  await expect(page.getByRole("heading",{name:"Heute im Blick"})).toBeVisible();
+  await page.screenshot({path:".impeccable/review/native-today-desktop.png",fullPage:true});
+  await page.getByRole("link",{name:"Tierbestand",exact:true}).click();
+  await page.getByLabel("Tier suchen",{exact:true}).fill("Bartagame");
+  await expect(page.getByRole("status")).toContainText("1 von 4");
+  await page.getByRole("link",{name:"Test-Bartagame",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Offene Hinweise",exact:true})).toBeVisible();
+  await expect(page.getByText("Quarantänestatus dokumentieren",{exact:true})).toBeVisible();
+  await page.screenshot({path:".impeccable/review/native-record-desktop.png",fullPage:true});
+  await page.getByRole("link",{name:"Versorgung erfassen",exact:true}).click();
+  await page.getByRole("button",{name:"Fütterung",exact:true}).click();
+  await page.getByLabel("Futterart").fill("Heuschrecken");
+  await page.getByLabel("Menge (g)").fill("12");
+  await page.getByLabel("Beobachtung / Notiz").fill("Futter angeboten und angenommen.");
+  await page.getByLabel("Details & Begründung").fill("Futter Heuschrecken angenommen, letzte Fütterung vor drei Tagen.");
+  await page.getByRole("button",{name:"Pflegeeintrag speichern"}).click();
+  await expect(page.getByLabel("Beobachtung / Notiz")).toHaveValue("");
+  expect(calls.find(c=>c.path==="append_care_log")?.body).toMatchObject({p_ward_id:ward.id,p_type:"Fütterung",p_metrics:{feedItem:"Heuschrecken",feedAmountG:12}});
+  await page.getByRole("button",{name:"Klima",exact:true}).click();
+  await page.getByLabel("Temperatur (°C)").fill("28");
+  page.once("dialog",dialog=>dialog.dismiss());
+  await page.getByRole("link",{name:"Tierbestand",exact:true}).click();
+  await expect(page.getByLabel("Temperatur (°C)")).toHaveValue("28");
+  await page.screenshot({path:".impeccable/review/native-care-desktop.png",fullPage:true});
+});
+
+test("native workspace housing saves assignments and excludes unavailable enclosures",async ({page})=>{
+  const calls = await setup(page,"einrichtung","",[{id:"Q-1",type:"Quarantäne",sizeCm:"120 × 60 × 60",status:"frei"},{id:"R-1",type:"Terrarium-Trocken",sizeCm:"100 × 60 × 60",status:"reinigung"}]);
+  await page.goto("/workspace/housing");
+  await expect(page.getByLabel("Anlage für WARD-TEST").locator("option")).toHaveCount(2);
+  await page.getByLabel("Anlage für WARD-TEST").selectOption("Q-1");
+  await expect(page.getByText("Alle eigenen Tiere sind zugeordnet.")).toBeVisible();
+  expect(calls.find(c=>c.path==="profiles" && c.method==="PATCH")?.body).toMatchObject({enclosures:expect.arrayContaining([expect.objectContaining({id:"Q-1",occupiedBy:"WARD-TEST",status:"belegt"})])});
+  await page.getByRole("button",{name:"Anlage anlegen",exact:true}).click();
+  await page.getByLabel("Kürzel",{exact:true}).fill("Q-1");
+  await page.getByLabel("Maße in cm").fill("100 × 60 × 60");
+  await page.getByRole("button",{name:"Anlage speichern",exact:true}).click();
+  await expect(page.getByRole("alert")).toContainText("eindeutiges Anlagenkürzel");
+});
+
+test("native workspace report exports an explicitly unsent package",async ({page})=>{
+  await setup(page,"einrichtung");
+  await page.goto("/workspace/documents?case=WARD-TEST&template=report");
+  await page.getByRole("button",{name:"Dokument erstellen (PDF + JSON)",exact:true}).click();
+  await expect(page.getByLabel("Empfangende Behörde",{exact:false})).toBeFocused();
+  await page.getByLabel("Empfangende Behörde",{exact:false}).fill("Veterinäramt Teststadt");
+  await page.getByLabel("Zustand / Beobachtungen",{exact:false}).fill("Tier aktiv, frisst selbständig.");
+  await page.getByLabel("Aktuelle Unterbringung",{exact:false}).fill("Quarantäneanlage Q-1");
+  await page.getByLabel("Durchgeführte Maßnahmen",{exact:false}).fill("Erstaufnahme und tägliche Versorgung dokumentiert.");
+  await page.getByLabel("Rückfragen / weiterer Klärungsbedarf",{exact:false}).fill("Bitte Herkunftsnachweis nachreichen.");
+  const {json}=await downloadedJson(page,()=>page.getByRole("button",{name:"Dokument erstellen (PDF + JSON)",exact:true}).click());
+  expect(json).toMatchObject({schema:"exoguard.authority-report/1.0",deliveryStatus:"not_sent",recipient:"Veterinäramt Teststadt",caseRecord:{id:"WARD-TEST"}});
+});
+
+for(const route of ["", "/wards", "/wards/20000000-0000-0000-0000-000000000001", "/care", "/housing", "/documents", "/documents?case=WARD-TEST", "/authority", "/shelters", "/account"]){
+  test(`native workspace responsive ${route || "home"}`,async({page})=>{
+    await setup(page,"einrichtung","",[{id:"Q-1",type:"Quarantäne",sizeCm:"120 × 60 × 60",status:"frei"}],[],phaseWards);
+    await page.setViewportSize({width:1440,height:1000});
+    await page.goto(`/workspace${route}`);
+    await expect(page.locator("main h1")).toBeVisible();
+    const slug=route.replace(/[^a-z0-9]+/gi,"-") || "home";
+    await page.screenshot({path:`.impeccable/review/native${slug}-desktop.png`,fullPage:true});
+    for(const width of [768,390]){
+      await page.setViewportSize({width,height:844});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${route} overflow at ${width}`).toBeTruthy();
+    }
+    await page.screenshot({path:`.impeccable/review/native${slug}-mobile.png`,fullPage:true});
+  });
+}
+
+test("native workspace intake persists a complete animal and opens its record",async({page})=>{
+  const calls=await setup(page,"einrichtung");
+  await page.goto("/workspace/wards/manage?new=1");
+  await expect(page.getByRole("heading",{name:"Tier aufnehmen",exact:true})).toBeVisible();
+  await page.getByLabel("Fallnummer",{exact:false}).fill("WARD-NEW");
+  await page.getByLabel("Bezeichnung",{exact:false}).fill("Neue Bartagame");
+  await page.getByLabel("Aufnahmegrund",{exact:false}).selectOption("surrendered");
+  await page.getByLabel("Vorgeschichte & Verhalten",{exact:false}).fill("Abgabe wegen Umzug, frisst regelmäßig.");
+  await page.getByLabel("Pflegeanforderungen",{exact:false}).fill("Fütterung und Klimakontrolle dokumentieren.");
+  await page.getByLabel("Haltungsanforderungen",{exact:false}).fill("Ausreichend großes Terrarium mit Temperaturzonen.");
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await page.screenshot({path:".impeccable/review/native-intake-mobile.png",fullPage:true});
+  await page.getByRole("button",{name:"Tier aufnehmen & Akte öffnen"}).click();
+  await expect(page.getByRole("heading",{name:"Neue Bartagame",exact:true})).toBeVisible();
+  expect(calls.find(c=>c.path==="ward_listings"&&c.method==="POST")?.body).toMatchObject({case_code:"WARD-NEW",intake_type:"surrendered",owner_id:"user_test",shelter_id:"shelter-1"});
+});
+
+test("native workspace retry and unauthorized roles preserve honest states",async({page})=>{
+  await setup(page,"einrichtung","duties");
+  await page.goto("/workspace");
+  await expect(page.getByText("Arbeitsbereich nicht verfügbar",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:/erneut|versuchen/i})).toBeVisible();
+  await page.addInitScript(()=>localStorage.setItem("test-role","user"));
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"Dein Zugang"})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Unterbringung",exact:true})).toHaveCount(0);
 });

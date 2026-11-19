@@ -6,8 +6,10 @@ import { DocumentsHub } from "@/components/dashboard/DocumentsHub";
 import { fetchCareLogPage, wardToCase, type CareLogCursor } from "@/lib/care-logs";
 import { fetchSentinels, type NetworkSentinel } from "@/lib/sentinel-directory";
 import { fetchWardAssignmentRequestsForWard, requestWardAssignment, type WardAssignmentRequest } from "@/lib/ward-assignment-requests";
-import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { Link } from "react-router-dom";
+import { useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useLocation } from "react-router-dom";
+import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
+import { WorkspaceNavigationGuardContext } from "@/components/workspace/navigation-guard";
 import { useExternalSupabase } from "@/integrations/external/supabase";
 import { useAuth } from "@/hooks/auth-context";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -95,6 +97,10 @@ const quarantineLabel: Record<string, string> = {
 
 const Behoerde = () => {
   const { user, region, isBehoerde, loading } = useAuth();
+  const location = useLocation();
+  const workspaceNavigation = useContext(WorkspaceNavigationGuardContext);
+  const inWorkspace = location.pathname.startsWith("/workspace");
+  const requestedWardId = new URLSearchParams(location.search).get("ward");
   const supabase = useExternalSupabase();
   const { toast } = useToast();
   const [shelters, setShelters] = useState<Shelter[]>([]);
@@ -140,6 +146,12 @@ const Behoerde = () => {
     try { setSentinels(await fetchSentinels(supabase)); }
     catch (e) { toast({ title: "Laden fehlgeschlagen", description: (e as Error).message, variant: "destructive" }); }
   }, [supabase, toast]);
+
+  useEffect(() => {
+    if (!workspaceNavigation) return;
+    return workspaceNavigation.register(() => !documentDirty
+      || window.confirm("Nicht heruntergeladene Dokumentangaben verwerfen?"));
+  }, [documentDirty, workspaceNavigation]);
 
   useEffect(() => {
     if (!isBehoerde || !user) { setOriginLoading(false); return; }
@@ -204,7 +216,7 @@ const Behoerde = () => {
   };
   const closeMobileDetail = () => {
     setMobileDetailOpen(false);
-    requestAnimationFrame(() => detailTriggerRef.current?.focus());
+    requestAnimationFrame(() => (detailTriggerRef.current ?? document.getElementById("ward-list-heading"))?.focus());
   };
   const selectedWard = wards.find((w) => w.id === selected?.id) ?? wards[0] ?? null;
   const selectedId = selectedWard?.id;
@@ -302,6 +314,18 @@ const Behoerde = () => {
     if (isBehoerde && region) { void load(); void loadSentinels(); }
   }, [isBehoerde, region, load, loadSentinels]);
 
+  useEffect(() => {
+    if (!inWorkspace || !requestedWardId) return;
+    const ward = wards.find((item) => item.id === requestedWardId || item.case_code === requestedWardId);
+    if (!ward || selected?.id === ward.id) return;
+    setSelected(ward);
+    setDetailTab("chain");
+    setLogCursors([null]);
+    setAssignTo("");
+    setSelSentinelId(null);
+    if (window.matchMedia("(max-width: 1023px)").matches) setMobileDetailOpen(true);
+  }, [inWorkspace, requestedWardId, wards, selected?.id]);
+
   const filtered = useMemo(() => (filter === "Alle" ? wards : wards.filter((w) => w.status === filter)), [wards, filter]);
 
   // KPIs — derived once per wards/filter change, not per render.
@@ -339,9 +363,9 @@ const Behoerde = () => {
   const renderRegionDist = () => {
     if (districtCounts.length === 0) return null;
     return (
-      <div className="mt-px grid grid-cols-2 gap-px bg-border sm:grid-cols-4 lg:grid-cols-8">
+      <div className={inWorkspace ? "mt-px flex flex-wrap gap-px" : "mt-px grid grid-cols-2 gap-px bg-border sm:grid-cols-4 lg:grid-cols-8"}>
         {districtCounts.slice(0, 8).map((x) => (
-          <div key={x.d} className="bg-background p-4">
+          <div key={x.d} className={`bg-background p-4 ${inWorkspace ? "w-fit min-w-[140px] flex-none" : ""}`}>
             <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{x.d}</div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="font-display text-xl">{x.n}</span>
@@ -360,7 +384,7 @@ const Behoerde = () => {
     return (
       <div className="min-h-screen bg-background text-muted-foreground">
         <SiteHeader />
-        <main className="container py-24 text-center">
+        <main id={inWorkspace ? "main" : undefined} tabIndex={inWorkspace ? -1 : undefined} className="container py-24 text-center">
           <LoadingSnake label="Lade Behörde" />
         </main>
       </div>
@@ -371,7 +395,7 @@ const Behoerde = () => {
     return (
       <div className="min-h-screen bg-background text-foreground">
         <SiteHeader />
-        <main className="container max-w-xl py-24 text-center">
+        <main id={inWorkspace ? "main" : undefined} tabIndex={inWorkspace ? -1 : undefined} className="container max-w-xl py-24 text-center">
           <h1 className="font-editorial text-3xl">Kein Behörden-Zugang</h1>
           <p className="mt-4 text-sm text-muted-foreground">
             Dieser Bereich ist Behörden mit Zuständigkeitsregion vorbehalten.
@@ -386,7 +410,7 @@ const Behoerde = () => {
     return (
       <div className="min-h-screen bg-background text-foreground">
         <SiteHeader />
-        <main className="container max-w-xl py-24 text-center">
+        <main id={inWorkspace ? "main" : undefined} tabIndex={inWorkspace ? -1 : undefined} className="container max-w-xl py-24 text-center">
           <h1 className="font-editorial text-3xl">Zuständigkeitsregion fehlt</h1>
           <p className="mt-4 text-sm text-muted-foreground">
             Dieser Zugang braucht eine administrativ zugewiesene Region. Bitte
@@ -403,7 +427,7 @@ const Behoerde = () => {
   return (
     <div className="min-h-screen bg-background text-foreground dashboard-bg">
       <SiteHeader />
-      <main className="container py-8">
+      <main id={inWorkspace ? "main" : undefined} tabIndex={inWorkspace ? -1 : undefined} className="container py-8">
         {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -443,7 +467,7 @@ const Behoerde = () => {
                 <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
                   {/* Ward list */}
                   <section className={`min-w-0 lg:col-span-7 ${mobileDetailOpen ? "hidden lg:block" : ""}`}>
-                    <h2 className="text-xl tracking-tight">Wards in der Region</h2>
+                    <h2 id="ward-list-heading" tabIndex={-1} className="text-xl tracking-tight">Wards in der Region</h2>
 
                     <div className="mt-4 flex flex-wrap gap-px bg-border">
                       {(["Alle", "available", "under_review", "placed", "withdrawn"] as const).map((s) => (

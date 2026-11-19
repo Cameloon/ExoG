@@ -1,5 +1,5 @@
 import { PageLoader } from "@/components/ui/loading-snake";
-import { Navigate } from "react-router-dom";
+import { WorkspaceNavigate as Navigate } from "@/components/workspace/WorkspaceLink";
 import { SentinelWizard } from "@/components/sections/SentinelWizard";
 import { useSentinelApplication } from "@/hooks/useSentinelApplication";
 import { useAuth } from "@/hooks/auth-context";

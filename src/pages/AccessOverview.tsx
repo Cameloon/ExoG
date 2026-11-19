@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
 import { useAuth } from "@/hooks/auth-context";
 import { useSentinelApplication } from "@/hooks/useSentinelApplication";
 import { useExternalSupabase } from "@/integrations/external/supabase";

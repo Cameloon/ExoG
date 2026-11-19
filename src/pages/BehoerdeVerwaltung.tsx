@@ -1,7 +1,8 @@
 import { INTAKE_TYPES, intakeType, protectionStatus } from "@/lib/animal-workflow";
 import { AppFeedback } from "@/components/AppFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
+import { useWorkspaceNavigate } from "@/hooks/useWorkspaceNavigate";
 import { useExternalSupabase } from "@/integrations/external/supabase";
 import { useAuth } from "@/hooks/auth-context";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -43,7 +44,7 @@ type IdVote = {
 };
 
 const BehoerdeVerwaltung = () => {
-  const navigate = useNavigate();
+  const navigate = useWorkspaceNavigate();
   const [speciesBusy, setSpeciesBusy] = useState(false);
   const [intake, setIntake] = useState("unknown");
   const { user, region, isBehoerde, loading } = useAuth();

@@ -8,6 +8,7 @@ export type Requirement = { key: string; label: string; minLength?: number; min?
 export function documentRequirements(key: DocumentKey, values: DocumentDraft, record: CaseRecord): Requirement[] {
   const field = (key: string, label: string): Requirement => ({ key, label });
   switch (key) {
+    case "report": return [field("recipient", "Empfangende Behörde"), field("reportDate", "Berichtsdatum"), field("condition", "Zustand / Beobachtungen"), field("accommodation", "Aktuelle Unterbringung"), field("measures", "Durchgeführte Maßnahmen"), field("questions", "Rückfragen / weiterer Klärungsbedarf")];
     case "seizure": return [field("occurredAt", "Datum / Uhrzeit"), field("location", "Ort der Maßnahme"), field("legalBasis", "Rechtsgrundlage"), field("authorityOfficer", "Beteiligte:r Behördenvertreter:in"), field("circumstances", "Sachverhalt / Anlass"), field("custodyLocation", "Verwahrungsstelle")];
     case "found": return [field("foundAt", "Datum / Uhrzeit Fund"), field("foundLocation", "Fundort"), field("finderName", "Finder:in (Name)"), field("circumstances", "Fundumstände"), field("custodyLocation", "Verwahrungsstelle")];
     case "intake": return [field("handoverAt", "Datum / Uhrzeit Aufnahme"), field("fromName", "Abgebende Person / Stelle"), field("fromContact", "Kontakt der abgebenden Stelle"), field("receivingLocation", "Aufnahmeort"), field("circumstances", "Anlass / Angaben zur Übergabe")];

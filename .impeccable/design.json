@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-18T19:47:52Z",
+  "title": "Design System: ExoGuard",
+  "extensions": {
+    "breakpoints": [
+      { "name": "workspace-mobile", "value": "700px" },
+      { "name": "workspace-rail", "value": "1023px" },
+      { "name": "container-max", "value": "1320px" }
+    ],
+    "motion": [
+      { "name": "workspace-navigation", "value": "160ms ease", "purpose": "Hover and active navigation state." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary task action using the selected application accent.",
+      "html": "<button class=\"ds-button-primary\">Aufgabe öffnen</button>",
+      "css": ".ds-button-primary{height:40px;padding:0 16px;background:var(--color-primary);color:var(--color-primary-foreground);border:1px solid transparent;font:500 14px Geist,system-ui,sans-serif;display:inline-flex;align-items:center;gap:8px}.ds-button-primary:hover{opacity:.9}.ds-button-primary:focus-visible{outline:2px solid var(--color-ring);outline-offset:2px}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action on a neutral surface.",
+      "html": "<button class=\"ds-button-outline\">Zurück</button>",
+      "css": ".ds-button-outline{height:40px;padding:0 16px;background:var(--color-background);color:var(--color-foreground);border:1px solid var(--color-input);font:500 14px Geist,system-ui,sans-serif}.ds-button-outline:hover{background:var(--color-accent)}.ds-button-outline:focus-visible{outline:2px solid var(--color-ring);outline-offset:2px}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Neutral form field with a clear focus ring.",
+      "html": "<input class=\"ds-input\" aria-label=\"Aktenzeichen\" placeholder=\"Aktenzeichen\" />",
+      "css": ".ds-input{width:100%;height:40px;padding:0 12px;background:var(--color-background);color:var(--color-foreground);border:1px solid var(--color-input);font:400 14px Geist,system-ui,sans-serif}.ds-input::placeholder{color:var(--color-muted-foreground)}.ds-input:focus-visible{outline:2px solid var(--color-ring);outline-offset:2px}"
+    },
+    {
+      "name": "Workspace Navigation Item",
+      "kind": "nav",
+      "refersTo": "workspace-navigation",
+      "description": "Role-aware rail link; current work area uses a neutral selected surface and accent icon.",
+      "html": "<a class=\"ds-nav-link\" href=\"#workspace\">Arbeitsplatz</a>",
+      "css": ".ds-nav-link{display:flex;min-height:42px;align-items:center;padding:9px 11px;color:var(--color-muted-foreground);border:1px solid transparent;font:400 13px Geist,system-ui,sans-serif;text-decoration:none}.ds-nav-link:hover,.ds-nav-link[aria-current=page]{background:var(--color-secondary);color:var(--color-foreground)}.ds-nav-link:focus-visible{outline:2px solid var(--color-ring);outline-offset:2px}"
+    },
+    {
+      "name": "Task Row",
+      "kind": "custom",
+      "refersTo": "workspace-task-row",
+      "description": "Clickable task with a semantic urgency mark and secondary case context.",
+      "html": "<a class=\"ds-task-row\" href=\"#task\"><i aria-hidden=\"true\"></i><span><strong>Klimaprotokoll erfassen</strong><small>WARD-TEST · Klima · Morgen · 21:00</small></span></a>",
+      "css": ".ds-task-row{display:grid;grid-template-columns:8px 1fr;gap:14px;align-items:center;min-height:72px;padding:12px 16px;border-bottom:1px solid var(--color-border);color:var(--color-foreground);text-decoration:none}.ds-task-row i{width:8px;height:8px;background:var(--color-primary)}.ds-task-row strong{display:block;font:500 14px Geist,system-ui,sans-serif}.ds-task-row small{display:block;margin-top:4px;color:var(--color-muted-foreground);font:400 10px 'Geist Mono',monospace}.ds-task-row:hover{background:var(--color-secondary)}.ds-task-row:focus-visible{outline:2px solid var(--color-ring);outline-offset:-2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Evidence in view.",
+    "overview": "ExoGuard uses a restrained, high-contrast operations interface for role-based case handling. Neutral surfaces, square geometry, thin rules, compact metadata, and a user-selectable accent keep animals, custody state, and next actions easy to identify.",
+    "keyCharacteristics": [
+      "Geist and Geist Mono typography.",
+      "Neutral light/dark surfaces with an existing selectable accent.",
+      "Square panels, thin borders, and semantic urgency colors.",
+      "Role-aware navigation and data."
+    ],
+    "rules": [
+      { "name": "Evidence in view", "body": "Put real due work and urgent cases ahead of aggregate decoration.", "section": "layout" }
+    ],
+    "dos": [
+      "Do show only workflows available to the authenticated role.",
+      "Do preserve loading, empty, error, and retry states.",
+      "Do use accent colors for action, focus, selection, and meaningful state."
+    ],
+    "donts": [
+      "Don't invent counts, due work, or access beyond the authenticated data.",
+      "Don't bypass role checks when adding a route or shortcut.",
+      "Don't replace the established type, color, or shape system."
+    ]
+  }
+}

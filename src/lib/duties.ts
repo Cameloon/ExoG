@@ -114,7 +114,7 @@ export async function fetchActivity7d(client: Client, userId: string): Promise<{
   for (const row of data ?? []) {
     const d = new Date((row as { created_at: string }).created_at);
     const daysAgo = Math.round((todayKey - localDay(d)) / 86400000);
-    if (daysAgo >= 0 && daysAgo < 7) days[daysAgo].logs += 1;
+    if (daysAgo >= 0 && daysAgo < 7) days[6 - daysAgo].logs += 1;
   }
   return days;
 }

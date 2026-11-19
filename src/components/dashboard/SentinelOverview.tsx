@@ -436,7 +436,7 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
                             const usedByAnother = wardAssignments.some(
                               (other) => other.wardId !== ward.wardId && other.enclosureId === enclosure.id,
                             );
-                            const unavailable = usedByAnother || (!assigned && ["reinigung", "wartung"].includes(enclosure.status));
+                            const unavailable = usedByAnother || ["reinigung", "wartung"].includes(enclosure.status);
                             return (
                               <SelectItem key={enclosure.id} value={enclosure.id} disabled={unavailable} className="font-mono text-xs">
                                 {enclosure.id} · {enclosure.type}{usedByAnother ? " · belegt" : ["reinigung", "wartung"].includes(enclosure.status) ? ` · ${enclosure.status}` : ""}

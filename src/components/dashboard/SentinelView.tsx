@@ -1,6 +1,11 @@
-import { Link } from "react-router-dom";
+import { animalRecordChecks } from "@/lib/animal-record-checks";
+import { WorkspaceCareComposer } from "@/components/workspace/WorkspaceCareComposer";
+import "@/components/workspace/workspace-care.css";
+import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
+import { WorkspaceNavigationGuardContext } from "@/components/workspace/navigation-guard";
+import { useLocation } from "react-router-dom";
 import { AppFeedback } from "@/components/AppFeedback";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -45,7 +50,7 @@ import { SentinelOverview } from "./SentinelOverview";
 import { IdentificationQueue } from "./IdentificationQueue";
 import { LoadingSnake } from "@/components/ui/loading-snake";
 
-type SectionTab = "log" | "docs";
+type SectionTab = "log" | "docs" | "profile";
 type TopTab = "overview" | "care" | "identification";
 
 const BEHAVIORS: NonNullable<CareLog["metrics"]>["behavior"][] = [
@@ -58,8 +63,12 @@ const BEHAVIORS: NonNullable<CareLog["metrics"]>["behavior"][] = [
 
 
 
-export const SentinelView = ({ live = false }: { live?: boolean }) => {
+export const SentinelView = ({ live = false, initialTab = "overview" }: { live?: boolean; initialTab?: TopTab }) => {
   const { user, isExpert, role } = useAuth();
+  const location = useLocation();
+  const isWorkspace = location.pathname.startsWith("/workspace");
+  const [animalSearch, setAnimalSearch] = useState("");
+  const workspaceNavigation = useContext(WorkspaceNavigationGuardContext);
   const supabase = useExternalSupabase();
 
   // ── Live data (only fetched when live=true; demo uses hardcoded data) ──
@@ -88,7 +97,8 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
   const [activeId, setActiveId] = useState("");
   const [logs, setLogs] = useState<Record<string, CareLog[]>>(CARE_LOGS);
   const [section, setSection] = useState<SectionTab>("log");
-  const [topTab, setTopTab] = useState<TopTab>("overview");
+  const [, setOperationsArea] = useState<"tasks" | "housing" | "profile">("tasks");
+  const [topTab, setTopTab] = useState<TopTab>(initialTab);
   const [documentDirty, setDocumentDirty] = useState(false);
 
   // Duties + activity: demo uses local state on the constants, live persists
@@ -203,10 +213,20 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
   };
 
   // Bootstrap: pick first case, load live data.
+  const requestedCase = new URLSearchParams(location.search).get("case");
   useEffect(() => {
+    if (requestedCase) {
+      if (myCases.some((c) => c.id === requestedCase)) {
+        if (activeId !== requestedCase) setActiveId(requestedCase);
+        setTopTab("care");
+      } else if (activeId) {
+        setActiveId("");
+      }
+      return;
+    }
     if (!activeId && myCases.length > 0) setActiveId(myCases[0].id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, wards, activeId]);
+  }, [live, wards, requestedCase]);
 
   useEffect(() => {
     if (!live || !user) return;
@@ -249,8 +269,8 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
   }, [live, user, supabase, bootRevision]);
 
   const jumpToCase = (id: string) => {
-    if (myCases.some((c) => c.id === id)) {
-      if ((note.trim() || rationale.trim() || documentDirty) && !window.confirm("Nicht gespeicherte Pflege- oder Dokumentangaben verwerfen?")) return;
+    if (!saving && myCases.some((c) => c.id === id)) {
+      if (hasUnsavedDraft && !window.confirm("Nicht gespeicherte Pflege- oder Dokumentangaben verwerfen?")) return;
       setDocumentDirty(false); reset();
       setActiveId(id);
       setTopTab("care");
@@ -289,6 +309,7 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
   }, [live, wardId, activeId, logCursor, logRevision, supabase]);
 
   const reset = () => {
+    setType("Beobachtung");
     setNote("");
     setRationale("");
     setTempC("");
@@ -299,6 +320,29 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
     setError(null);
   };
 
+  const hasUnsavedCareDraft = Boolean(
+    type !== "Beobachtung" || note.trim() || rationale.trim() || tempC.trim()
+      || humidity.trim() || feedItem.trim() || feedAmountG.trim() || behavior,
+  );
+  const hasUnsavedDraft = hasUnsavedCareDraft || documentDirty;
+  const openOverview = () => {
+    if (saving) return;
+    if (documentDirty && !window.confirm("Nicht heruntergeladene Dokumentangaben verwerfen?")) return;
+    setDocumentDirty(false);
+    setTopTab("overview");
+  };
+  useEffect(() => {
+    if (!workspaceNavigation) return;
+    return workspaceNavigation.register(() => !saving && (!hasUnsavedDraft
+      || window.confirm("Nicht gespeicherte Pflege- oder Dokumentangaben verwerfen?")));
+  }, [hasUnsavedDraft, saving, workspaceNavigation]);
+  useEffect(() => {
+    if (!hasUnsavedCareDraft) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsavedCareDraft]);
+
   const addLog = async () => {
     if (!activeId) return;
     if (!note.trim()) return setError("Beobachtung darf nicht leer sein.");
@@ -308,6 +352,7 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
       return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
     };
     if (tempC && num(tempC, -50, 60) === undefined) return setError("Temperatur muss zwischen -50 °C und 60 °C liegen.");
+    if (feedAmountG && num(feedAmountG, 0, 100000) === undefined) return setError("Futtermenge muss zwischen 0 und 100000 g liegen.");
     if (humidity && num(humidity, 0, 100) === undefined) return setError("Luftfeuchte muss zwischen 0 % und 100 % liegen.");
 
     const metrics: CareLog["metrics"] = {
@@ -338,6 +383,7 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
         setLogRevision((v) => v + 1);
         setLogCount7d((c) => c + 1);
         reset();
+        toast({ title: "Pflegeeintrag gespeichert", description: "Die Versorgung wurde im Verlauf dokumentiert." });
       } catch (e) {
         setError(`Speichern fehlgeschlagen: ${(e as Error).message}`);
       } finally {
@@ -464,7 +510,7 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
 
   const rule = RATIONALE_RULES[type];
   // ponytail: memoize — the keyword scan runs on every keystroke otherwise
-  const validation = useMemo(() => validateRationale(type, rationale, undefined), [type, rationale]);
+  const validation = useMemo(() => validateRationale(type, rationale, { feedItem: feedItem.trim() || undefined, tempC: tempC ? Number(tempC) : undefined, humidity: humidity ? Number(humidity) : undefined }), [type, rationale, feedItem, tempC, humidity]);
 
 
   // Enclosure slots are the real capacity once maintained.
@@ -484,6 +530,8 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
 
   return (
     <>
+      {isWorkspace && <div className="workspace-care-summary"><span><strong>{myCases.length}</strong> Tiere in Pflege</span><button onClick={() => { setOperationsArea("tasks"); openOverview(); }}><strong>{duties.filter(d => !d.done).length}</strong> offene Aufgaben</button><button onClick={() => { setOperationsArea("housing"); openOverview(); }}>Unterbringung <strong>{sentinel.enclosures.length ? `${cap.used} / ${cap.total}` : "Noch keine Anlagen"}</strong></button><span>{live ? logCount7d : 42} Einträge · letzte 7 Tage</span></div>}
+      {!isWorkspace && <>
       {/* Sentinel-Profil-Strip */}
       <div className="grid grid-cols-2 gap-px bg-border md:grid-cols-4">
         <div className="bg-background p-4 sm:p-6">
@@ -541,6 +589,8 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
         </div>
       </div>
 
+      </>}
+
       {live && wardAssignmentRequests.length > 0 && (
         <section className="mt-6 border border-primary/30 bg-surface p-6" aria-labelledby="authority-ward-requests-title">
           <span className="eyebrow">Neue Anfragen</span>
@@ -570,16 +620,17 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
       )}
 
       {/* Top-Tabs */}
-      <div className="mt-8 flex flex-wrap gap-px bg-border w-fit">
+      <div className={isWorkspace ? "workspace-care-navigation" : "mt-8 flex flex-wrap gap-px bg-border w-fit"}>
         {(
           [
-            { k: "overview", label: "Übersicht" },
+            { k: "overview", label: isWorkspace ? "Aufgaben & Unterbringung" : "Übersicht" },
             { k: "care", label: "Pflege & Dokumente" },
             ...(live && isExpert ? [{ k: "identification" as const, label: "Bestimmungshilfe" }] : []),
           ] as const
         ).map((t) => (
           <button
             key={t.k}
+            disabled={saving}
             aria-pressed={topTab === t.k}
             onClick={() => { if (t.k !== topTab && documentDirty && !window.confirm("Nicht heruntergeladene Dokumentangaben verwerfen?")) return; if (t.k !== topTab) setDocumentDirty(false); setTopTab(t.k); }}
             className={`bg-surface px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.2em] transition-colors ${
@@ -591,8 +642,7 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
         ))}
       </div>
 
-      {topTab === "overview" && (
-        <div className="mt-6">
+        <div hidden={topTab !== "overview"} className="mt-6">
           <SentinelOverview
             sentinel={sentinel}
             cases={myCases}
@@ -607,17 +657,18 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
             live={live}
           />
         </div>
-      )}
 
       {topTab === "identification" && live && isExpert && <div className="mt-6"><IdentificationQueue /></div>}
 
       {topTab === "care" && (
       <div className="mt-6">
-      <div className="grid gap-8 lg:grid-cols-12">
+      <div className={isWorkspace ? "workspace-animal-layout" : "grid gap-8 lg:grid-cols-12"}>
         {/* My animals */}
-        <section className="lg:col-span-5">
-          <h2 className="text-xl tracking-tight">Meine Pflegestellen</h2>
-          <div className="mt-4 space-y-px bg-border">
+        <section className={isWorkspace ? "workspace-animal-index" : "lg:col-span-5"}>
+          <h2 className="text-xl tracking-tight">{isWorkspace ? "Meine Tiere" : "Meine Pflegestellen"}</h2>
+          {isWorkspace && myCases.length > 0 && <select aria-label="Aktuelles Tier" className="workspace-mobile-animal h-11 w-full border border-border bg-background px-3 text-sm" value={activeId} disabled={saving} onChange={e => jumpToCase(e.target.value)}>{!activeId && <option value="">Tier auswählen</option>}{myCases.map(c => <option key={c.id} value={c.id}>{c.german} · {c.id}</option>)}</select>}
+          {isWorkspace && <Input aria-label="Tiere suchen" placeholder="Tier, Art oder Fallnummer" value={animalSearch} onChange={e => setAnimalSearch(e.target.value)} className="mt-4" />}
+          <div className={`mt-4 space-y-px bg-border ${myCases.length ? "workspace-populated-animals" : ""}`}>
             {live && booting && (
               <div className="bg-surface p-4">
                 <LoadingSnake label="Lade Wards" compact />
@@ -629,11 +680,12 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
                 <Button asChild variant="outline" className="mt-4"><Link to="/wards">Tiere ansehen</Link></Button>
               </div>
             )}
-            {myCases.map((c) => (
+            {myCases.filter(c => !isWorkspace || `${c.german} ${c.species} ${c.id}`.toLocaleLowerCase("de").includes(animalSearch.toLocaleLowerCase("de"))).map((c) => (
               <button
                 key={c.id}
+                disabled={saving}
                 aria-pressed={activeId === c.id}
-                onClick={() => { if (activeId === c.id) return; if ((note.trim() || rationale.trim() || documentDirty) && !window.confirm("Nicht gespeicherte Pflege- oder Dokumentangaben verwerfen und Tier wechseln?")) return; setDocumentDirty(false); reset(); setActiveId(c.id); }}
+                onClick={() => { if (activeId === c.id) return; if (hasUnsavedDraft && !window.confirm("Nicht gespeicherte Pflege- oder Dokumentangaben verwerfen und Tier wechseln?")) return; setDocumentDirty(false); reset(); setActiveId(c.id); }}
                 className={`flex w-full items-center justify-between bg-surface p-4 text-left transition-colors hover:bg-surface-elevated ${
                   activeId === c.id ? "bg-surface-elevated" : ""
                 }`}
@@ -647,7 +699,7 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
                 </div>
                 <div className="text-right">
                   <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                    Im System
+                    Alter
                   </div>
                   <div className="font-mono text-sm">{c.age}</div>
                 </div>
@@ -655,17 +707,22 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
             ))}
           </div>
 
-          <div className="mt-6 border border-border bg-surface p-4">
+          {isWorkspace && animalSearch && !myCases.some(c => `${c.german} ${c.species} ${c.id}`.toLocaleLowerCase("de").includes(animalSearch.toLocaleLowerCase("de"))) && <p role="status" className="py-4 text-sm text-muted-foreground">Kein Tier gefunden. Ändere deine Suche.</p>}
+          {isWorkspace && <Button asChild variant="outline" className="mt-4 w-full"><Link to="/wards">Tierbestand öffnen</Link></Button>}
+          {!isWorkspace && <div className="mt-6 border border-border bg-surface p-4">
             <span className="eyebrow">Sentinel-Pledge</span>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               „Pflege ist temporär. Verantwortung ist dauerhaft. Ich übernehme,
               bis eine bessere Stelle gefunden ist — oder ich bin diese Stelle."
             </p>
-          </div>
+          </div>}
         </section>
 
         {/* Care log composer */}
-        <section className="lg:col-span-7">
+        <section className={isWorkspace ? "workspace-animal-detail" : "lg:col-span-7"}>
+          {live && requestedCase && !booting && !active && (
+            <AppFeedback title="Fall nicht verfügbar" message="Dieser Fall ist deiner aktuellen Pflege nicht zugeordnet." />
+          )}
           {active && (
             <div className="border border-border bg-surface">
               <div className="border-b border-border p-6">
@@ -687,7 +744,7 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
                 </div>
               </div>
 
-              {live && activeWard && (
+              {live && activeWard && (!isWorkspace || section === "profile") && (
                 <div className="border-b border-border p-6">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="eyebrow flex items-center gap-2">
@@ -744,10 +801,12 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
                   [
                     { k: "log", label: "Pflege-Log" },
                     { k: "docs", label: "Dokumente" },
+                    ...(isWorkspace ? [{ k: "profile" as const, label: "Tierakte & Fotos" }] : []),
                   ] as const
                 ).map((t) => (
                   <button
                     key={t.k}
+                    disabled={saving}
                     aria-pressed={section === t.k}
                     onClick={() => { if (t.k !== section && documentDirty && !window.confirm("Nicht heruntergeladene Dokumentangaben verwerfen?")) return; if (t.k !== section) setDocumentDirty(false); setSection(t.k); }}
                     className={`flex-1 bg-surface px-4 py-2.5 text-center font-mono text-[10px] uppercase tracking-[0.2em] transition-colors ${
@@ -761,9 +820,22 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
                 ))}
               </div>
 
+              {isWorkspace && activeWard && section === "profile" && <div className="p-6 space-y-6">
+                <h4 className="text-lg font-medium">Haltung & Hintergrund</h4>
+                <section aria-label="Aktenprüfung" className="border-y border-border py-4">
+                  <h5 className="text-sm font-medium">Aktenprüfung · {animalRecordChecks(activeWard).length} offene Hinweise</h5>
+                  {animalRecordChecks(activeWard).length ? <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">{animalRecordChecks(activeWard).map(check => <li key={check}>{check}</li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">Die geprüften Basisangaben sind vorhanden. Nachweise und fachliche Freigaben separat prüfen.</p>}
+                  {activeWard.quarantine_until && <p className="mt-3 text-sm">Quarantänetermin: {new Date(activeWard.quarantine_until).toLocaleDateString("de-DE")}</p>}
+                </section>
+                <p className="text-sm text-muted-foreground">Unterbringung: {sentinel.enclosures.find(e => e.occupiedBy === active.id)?.id || "Noch keiner Anlage zugeordnet"}</p>
+                <Button variant="outline" size="sm" onClick={() => { setOperationsArea("housing"); openOverview(); }}>Unterbringung verwalten</Button>
+                <dl className="grid gap-5 sm:grid-cols-2">{[["Pflegeanforderungen", activeWard.care_requirements], ["Unterbringung", activeWard.space_requirements], ["Vorgeschichte", activeWard.background], ["Herkunft", activeWard.origin_context], ["Artenschutz / CITES", activeWard.cites_listing], ["Quarantäne", ({ unknown: "Unbekannt", in_quarantine: "In Quarantäne", quarantine_safe: "Quarantäne-Safe", suspected: "Verdacht / erkrankt" })[activeWard.quarantine_status ?? "unknown"]]].map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-2 whitespace-pre-line text-sm">{value || "Nicht hinterlegt"}</dd></div>)}</dl>
+                <Button asChild variant="outline"><Link to={`/wards?search=${encodeURIComponent(active.id)}`}>Tierdaten & Verwaltung öffnen</Link></Button>
+              </div>}
+              {isWorkspace && section === "log" && duties.some(d => !d.done && d.caseId === active.id) && <details className="workspace-animal-duties"><summary className="cursor-pointer text-sm font-medium">{duties.filter(d => !d.done && d.caseId === active.id).length} offene Aufgaben für {active.german}</summary>{duties.filter(d => !d.done && d.caseId === active.id).map(d => <label key={d.id} className="flex items-start gap-3 py-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4 accent-primary" checked={d.done} onChange={e => handleToggleDuty(d.id, e.target.checked)} /><span>{d.title}<small className="block text-muted-foreground">{d.due}</small></span></label>)}</details>}
               {section === "log" && (
-              <>
-              <div className="border-b border-border p-6">
+              <div className={isWorkspace ? "workspace-care-columns" : undefined}>
+              {isWorkspace ? <WorkspaceCareComposer key={active.id} type={type} onType={setType} note={note} onNote={setNote} rationale={rationale} onRationale={setRationale} tempC={tempC} onTempC={setTempC} humidity={humidity} onHumidity={setHumidity} feedItem={feedItem} onFeedItem={setFeedItem} feedAmountG={feedAmountG} onFeedAmountG={setFeedAmountG} behavior={behavior} onBehavior={setBehavior} saving={saving} error={error} onSave={() => void addLog()} /> : <div className="border-b border-border p-6">
                 <span className="eyebrow flex items-center gap-2">
                   <ClipboardList className="h-3 w-3" /> Neuer Pflege-Eintrag
                 </span>
@@ -928,10 +1000,10 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
                   </Button>
                 </div>
 
-              </div>
+              </div>}
 
-              <div className="p-6">
-                <span className="eyebrow">Verlauf · {activeLogs.length} Einträge auf dieser Seite</span>
+              <div className={isWorkspace ? "workspace-care-history" : "p-6"}>
+                <h4 className="text-base font-medium">Verlauf · {activeLogs.length} Einträge auf dieser Seite</h4>
                 {logsLoading && <LoadingSnake label="Lade Verlauf" compact />}
                 {logsError && <p role="alert" className="text-destructive">{logsError}</p>}
                 {live && <div className="mt-3 flex gap-3">
@@ -941,7 +1013,7 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
                 </div>}
                 <ul className="mt-4 space-y-4">
                   {activeLogs.map((l, i) => (
-                    <li key={i} className="border-l-2 border-primary/40 pl-3">
+                    <li key={i} className="border-t border-border pt-4">
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary">
                           {l.type}
@@ -1001,7 +1073,7 @@ export const SentinelView = ({ live = false }: { live?: boolean }) => {
                   )}
                 </ul>
               </div>
-              </>
+              </div>
               )}
 
               {section === "docs" && (

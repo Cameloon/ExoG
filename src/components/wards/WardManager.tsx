@@ -1,6 +1,7 @@
 import { SpeciesInput } from "@/components/SpeciesInput";
 import { INTAKE_TYPES, intakeType, protectionStatus, type IntakeType } from "@/lib/animal-workflow";
-import { Link, useNavigate } from "react-router-dom";
+import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
+import { useWorkspaceNavigate } from "@/hooks/useWorkspaceNavigate";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useExternalSupabase } from "@/integrations/external/supabase";
 import { useAuth } from "@/hooks/auth-context";
@@ -77,13 +78,15 @@ const statusLabel: Record<Ward["status"], string> = {
 };
 
 export const WardManager = ({ shelterId }: { shelterId: string | null }) => {
-  const navigate = useNavigate();
+  const navigate = useWorkspaceNavigate();
   const [speciesBusy, setSpeciesBusy] = useState(false);
   const { user, isAdmin, isEinrichtung } = useAuth();
   const supabase = useExternalSupabase();
   const storage = supabase.storage;
   const { toast } = useToast();
   const [wards, setWards] = useState<Ward[]>([]);
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [inventoryStatus, setInventoryStatus] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -309,13 +312,18 @@ export const WardManager = ({ shelterId }: { shelterId: string | null }) => {
 
       <Button asChild variant="outline" className="mt-4"><Link to="/wards">Alle Tiere verwalten · Pflege, Quarantäne & Übergaben</Link></Button>
       <h2 className="font-display text-2xl flex items-center gap-2 mt-10"><PawPrint className="h-5 w-5 text-primary" /> Tiere</h2>
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+        <Input aria-label="Tierbestand durchsuchen" placeholder="Name, Art oder Fallnummer suchen" value={inventorySearch} onChange={e => setInventorySearch(e.target.value)} />
+        <select aria-label="Tierstatus filtern" className="h-10 border border-border bg-background px-3 text-sm" value={inventoryStatus} onChange={e => setInventoryStatus(e.target.value)}><option value="all">Alle Status</option>{Object.entries(statusLabel).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+      </div>
+      {myWards.length > 0 && !myWards.some(w => (inventoryStatus === "all" || w.status === inventoryStatus) && `${w.common_name} ${w.scientific_name ?? ""} ${w.case_code}`.toLocaleLowerCase("de").includes(inventorySearch.trim().toLocaleLowerCase("de"))) && <p role="status" className="py-6 text-sm text-muted-foreground">Keine Tiere passen zur Auswahl. Suche oder Statusfilter ändern.</p>}
       <div className="mt-4 grid gap-px bg-border md:grid-cols-2">
         {myWards.length === 0 && (
           <div className="bg-background p-10 text-sm text-muted-foreground md:col-span-2">
             Noch keine Tiere erfasst.
           </div>
         )}
-        {myWards.map((w) => {
+        {myWards.filter(w => (inventoryStatus === "all" || w.status === inventoryStatus) && `${w.common_name} ${w.scientific_name ?? ""} ${w.case_code}`.toLocaleLowerCase("de").includes(inventorySearch.trim().toLocaleLowerCase("de"))).map((w) => {
           const cover = (w.images ?? [])[0];
           return (
             <article key={w.id} className="bg-background p-6 transition-colors hover:bg-surface">

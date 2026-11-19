@@ -8,7 +8,7 @@ export const INTAKE_TYPES = {
   unknown: "Aufnahmegrund noch ungeklärt",
 } as const;
 export type IntakeType = keyof typeof INTAKE_TYPES;
-export type DocumentKey = "seizure" | "found" | "intake" | "adoption" | "cites";
+export type DocumentKey = "seizure" | "found" | "intake" | "adoption" | "cites" | "report";
 
 export function intakeType(value?: string | null): IntakeType {
   return value && Object.prototype.hasOwnProperty.call(INTAKE_TYPES, value) ? value as IntakeType : "unknown";

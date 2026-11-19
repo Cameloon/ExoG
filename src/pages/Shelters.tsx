@@ -1,7 +1,8 @@
 import { AppFeedback } from "@/components/AppFeedback";
 import { fetchSentinels } from "@/lib/sentinel-directory";
 import { useEffect, useState, useCallback } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import { WorkspaceNavigate as Navigate, WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
 import { useExternalSupabase } from "@/integrations/external/supabase";
 import { useAuth } from "@/hooks/auth-context";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -53,11 +54,14 @@ const INTEREST_STATUS: Record<string, { lbl: string; cls: string }> = {
 
 const Shelters = () => {
   const { user, isEinrichtung, isBehoerde, canBrowseSentinels, role, loading } = useAuth();
+  const { pathname } = useLocation();
+  const inWorkspace = pathname.startsWith("/workspace");
   const isGov = isBehoerde;
   const canManageProfile = isEinrichtung || isBehoerde || (role === "sentinel" && canBrowseSentinels);
   const supabase = useExternalSupabase();
   const { toast } = useToast();
   const [tab, setTab] = useState<Tab>("profil");
+  const activeTab = inWorkspace && tab === "uebersicht" ? "profil" : tab;
   const [shelter, setShelter] = useState<Shelter | null>(null);
   const [requests, setRequests] = useState<ShelterRequest[]>([]);
   const [interests, setInterests] = useState<WardInterest[]>([]);
@@ -306,8 +310,19 @@ const Shelters = () => {
             <p className="mt-3 text-muted-foreground">{shelter?.region ?? "—"}</p>
           </div>
           <div className="flex flex-wrap gap-px bg-border">
+            {!inWorkspace && (
+              <button
+                type="button"
+                aria-pressed={activeTab === "uebersicht"}
+                onClick={() => setTab("uebersicht")}
+                className={`flex min-h-11 items-center gap-2 bg-surface px-3 py-2 font-mono text-[10px] uppercase tracking-[0.2em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  activeTab === "uebersicht" ? "bg-surface-elevated text-primary" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Building2 className="h-3 w-3" /> Übersicht (Alternative)
+              </button>
+            )}
             {([
-              ["uebersicht", "Übersicht (Alternative)", Building2],
               ["profil", "Profil", Building2],
               ["tiere", "Tiere", PawPrint],
               ["netzwerk", "Netzwerk", Network],
@@ -315,10 +330,10 @@ const Shelters = () => {
               <button
                 key={id}
                 type="button"
-                aria-pressed={tab === id}
+                aria-pressed={activeTab === id}
                 onClick={() => setTab(id)}
                 className={`flex min-h-11 items-center gap-2 bg-surface px-3 py-2 font-mono text-[10px] uppercase tracking-[0.2em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  tab === id ? "bg-surface-elevated text-primary" : "text-muted-foreground hover:text-foreground"
+                  activeTab === id ? "bg-surface-elevated text-primary" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <Icon className="h-3 w-3" /> {lbl}
@@ -333,7 +348,7 @@ const Shelters = () => {
           </div>
         ) : (
           <div className="mt-10">
-            {tab === "uebersicht" && (
+            {!inWorkspace && activeTab === "uebersicht" && (
               <section aria-labelledby="shelter-overview-title">
                 <h2 id="shelter-overview-title" className="text-xl tracking-tight">Was steht an?</h2>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
@@ -374,7 +389,7 @@ const Shelters = () => {
                 {canBrowseSentinels && <Button asChild variant="ghost" className="mt-5"><Link to="/sentinels">Sentinels finden</Link></Button>}
               </section>
             )}
-            {tab === "profil" && (
+            {activeTab === "profil" && (
               <ShelterProfileForm
                 shelter={shelter}
                 editing={editing}
@@ -384,13 +399,13 @@ const Shelters = () => {
               />
             )}
 
-            {tab === "tiere" && (
+            {activeTab === "tiere" && (
               <section>
                 <WardManager shelterId={myShelterId} />
               </section>
             )}
 
-            {tab === "netzwerk" && (
+            {activeTab === "netzwerk" && (
               <section>
                 <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
                   Ward-Anfragen ({interests.filter((x) => x.status === "open" || x.status === "shortlisted").length} offen)

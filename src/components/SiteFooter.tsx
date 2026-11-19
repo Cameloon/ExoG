@@ -1,7 +1,10 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Logo } from "./Logo";
 
-export const SiteFooter = () => (
+export const SiteFooter = () => {
+  const { pathname } = useLocation();
+  if (pathname.startsWith("/workspace")) return null;
+  return (
   <footer className="border-t border-border bg-surface">
     <div className="container py-16">
       <div className="grid gap-12 md:grid-cols-4">
@@ -52,3 +55,4 @@ export const SiteFooter = () => (
     </div>
   </footer>
 );
+};

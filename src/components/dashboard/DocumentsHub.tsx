@@ -1,5 +1,7 @@
+import { exportAuthorityReport } from "@/lib/documents/authority-report";
 import { createContext, useContext, useEffect, useId, cloneElement, isValidElement, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
+import { useLocation } from "react-router-dom";
 import { documentPlan, INTAKE_TYPES, knownValue, localDateTime, type DocumentKey } from "@/lib/animal-workflow";
 import { documentRequirements, missingRequirements, type Requirement } from "@/lib/documents/requirements";
 import { exportIntakeHandover } from "@/lib/documents/intake-handover";
@@ -185,12 +187,15 @@ type Props = {
   caseRecord: CaseRecord;
   sentinel: SentinelProfile;
   onDirtyChange?: (dirty: boolean) => void;
+  initialDocument?: DocumentKey;
+  onBusyChange?: (busy: boolean) => void;
 };
 
 type DocKey = DocumentKey;
 const RequiredFields = createContext<Requirement[]>([]);
 
 const DOC_TYPES: { key: DocKey; label: string; icon: typeof FileText; desc: string }[] = [
+  { key: "report", label: "Behörden-Statusbericht", icon: FileText, desc: "Versorgung, Unterbringung und offene Rückfragen für die zuständige Behörde zusammenstellen." },
   { key: "intake", label: "Aufnahme / Abgabe", icon: HeartHandshake, desc: "Aufnahme und tatsächliche Übergabe bei Abgabe, Übernahme oder ungeklärtem Aufnahmegrund dokumentieren." },
   {
     key: "seizure",
@@ -234,7 +239,9 @@ const Field = ({ label, children }: { label: string; children: React.ReactNode }
   </div>;
 };
 
-export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange }: Props) => {
+export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange, initialDocument, onBusyChange }: Props) => {
+  const { pathname } = useLocation();
+  const inWorkspace = pathname.startsWith("/workspace");
   const [dirtyDocs, setDirtyDocs] = useState<Partial<Record<DocKey, boolean>>>({});
   const dirty = Object.values(dirtyDocs).some(Boolean);
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
@@ -245,11 +252,12 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange }: Props) => 
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   const plan = documentPlan(caseRecord);
-  const [active, setActive] = useState<DocKey>(plan.primary);
+  const [active, setActive] = useState<DocKey>(initialDocument ?? plan.primary);
   const formRef = useRef<HTMLFormElement>(null);
   const [attempted, setAttempted] = useState(false);
   const [completed, setCompleted] = useState<Partial<Record<DocKey, boolean>>>({});
   const [busy, setBusy] = useState(false);
+  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
 
   // ---------- shared state per doc ----------
   // Sicherstellung
@@ -328,6 +336,9 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange }: Props) => 
     attachments: "",
   });
 
+  const [report, setReport] = useState({ recipient: knownValue(caseRecord.authority), reference: "", reportDate: localDateTime().slice(0, 10), condition: "", accommodation: "", measures: "", questions: "", nextReview: "" });
+  const [reportFiles, setReportFiles] = useState<Attachment[]>([]);
+  const [showGuide, setShowGuide] = useState(false);
   const [intake, setIntake] = useState({
     handoverAt: localDateTime(), fromName: "", fromContact: "",
     receivingLocation: `${sentinel.name} · ${sentinel.region}`,
@@ -335,7 +346,7 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange }: Props) => 
   });
   const [adoptionFiles, setAdoptionFiles] = useState<Attachment[]>([]);
   const [citesFiles, setCitesFiles] = useState<Attachment[]>([]);
-  const values = { seizure, found, intake, adoption, cites };
+  const values = { seizure, found, intake, adoption, cites, report };
   const requirements = documentRequirements(active, values[active], caseRecord);
   const missing = missingRequirements(requirements, values[active]);
   const focusField = (label: string) => {
@@ -351,7 +362,8 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange }: Props) => 
     const common = { caseRecord, sentinel, draft, missingFields: missing.map((item) => item.label) };
     try {
       setBusy(true);
-      if (active === "seizure") await exportSeizureProtocol({ ...common, ...seizure });
+      if (active === "report") await exportAuthorityReport({ ...common, ...report, attachmentFiles: reportFiles });
+      else if (active === "seizure") await exportSeizureProtocol({ ...common, ...seizure });
       else if (active === "found") await exportFoundAnimalReport({ ...common, ...found });
       else if (active === "intake") await exportIntakeHandover({ ...common, ...intake });
       else if (active === "adoption") await exportAdoptionContract({ ...common, ...adoption, attachmentFiles: adoptionFiles });
@@ -365,27 +377,35 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange }: Props) => 
   };
 
   return (
-    <div className="border border-border bg-surface">
+    <div className={inWorkspace ? "workspace-documents" : "border border-border bg-surface"}>
       <div className="border-b border-border p-5">
         <h3 className="font-display text-xl">Dokumente für diesen Fall</h3>
         <p className="mt-2 text-sm">{caseRecord.german} · {plan.protection.label} · {INTAKE_TYPES[plan.origin]}</p>
         <p className="mt-2 text-xs text-muted-foreground">Tierdaten werden aus der Akte übernommen. Vorausgewählte Vorlagen passen zum Aufnahmegrund; weitere Vorlagen bleiben erreichbar.</p>
         {plan.protection.review && <p className="mt-2 text-xs text-warning">Schutzstatus prüfen: EU-Anhang, Population und mögliche Ausnahmen anhand der Unterlagen klären. Ein fehlender Treffer bedeutet nicht „ungeschützt“.</p>}
-        <div className="mt-4 flex flex-wrap gap-2" aria-label="Empfohlene Dokumente">
+        {!inWorkspace && <div className="mt-4 flex flex-wrap gap-2" aria-label="Empfohlene Dokumente">
           {plan.recommended.map((key) => <button type="button" key={key} onClick={() => { setActive(key); setAttempted(false); }} className="border border-primary/30 px-3 py-2 text-left text-xs hover:bg-primary/5">
             {DOC_TYPES.find((item) => item.key === key)?.label} · {completed[key] ? "Heruntergeladen" : key === plan.primary ? "Aufnahme dokumentieren" : "Nachweise prüfen"}
           </button>)}
           {plan.adoptionRelevant && <button type="button" onClick={() => { setActive("adoption"); setAttempted(false); }} className="border border-border px-3 py-2 text-xs">Bei Vermittlung: Adoptionsvertrag</button>}
         </div>
-        {caseRecord.wardId && <Link onClick={(event) => { if (dirty && !window.confirm("Dokumentangaben verwerfen und Tierdaten bearbeiten?")) event.preventDefault(); }} to={`/wards?search=${encodeURIComponent(caseRecord.id)}&edit=${caseRecord.wardId}`} className="mt-3 inline-block text-xs text-primary underline">Tierdaten / Aufnahmegrund bearbeiten</Link>}
+        }
+        {caseRecord.wardId && <Link onClick={(event) => { if (!inWorkspace && dirty && !window.confirm("Dokumentangaben verwerfen und Tierdaten bearbeiten?")) event.preventDefault(); }} to={`/wards?search=${encodeURIComponent(caseRecord.id)}&edit=${caseRecord.wardId}`} className="mt-3 inline-block text-xs text-primary underline">Tierdaten / Aufnahmegrund bearbeiten</Link>}
+      </div>
+      <div className="border-b border-border px-5 py-3">
+        <button type="button" className="text-left text-sm underline underline-offset-4" aria-expanded={showGuide} onClick={() => setShowGuide(!showGuide)}>Ablauf & Weitergabe an die Behörde</button>
+        {showGuide && <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground"><li>Passende Vorlage wählen und offene Angaben ergänzen.</li><li>PDF, strukturierte Daten und Anlagen herunterladen, prüfen und bei Bedarf unterschreiben.</li><li>Über den vereinbarten Kanal an die zuständige Behörde übermitteln und den Eingang separat dokumentieren.</li></ol>}
+        <p className="mt-2 text-xs text-muted-foreground">Angaben bleiben nur während dieser Ansicht erhalten. Downloads werden nicht als gespeicherte Tierdokumente abgelegt oder automatisch versandt.</p>
       </div>
       {/* Tab strip */}
-      <div className="flex flex-wrap gap-px bg-border">
-        {DOC_TYPES.map((t) => {
+      <div className={inWorkspace ? "workspace-document-choices" : "flex flex-wrap gap-px bg-border"}>
+        {[...DOC_TYPES].sort((a, b) => Number(plan.recommended.includes(b.key)) - Number(plan.recommended.includes(a.key))).map((t) => {
           const Icon = t.icon;
           return (
             <button
               key={t.key}
+              disabled={busy}
+              aria-label={t.label}
               aria-pressed={active === t.key}
               onClick={() => { setActive(t.key); setAttempted(false); }}
               className={`flex flex-1 items-center justify-center gap-2 bg-surface px-4 py-3 font-mono text-[10px] uppercase tracking-[0.2em] transition-colors ${
@@ -393,7 +413,7 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange }: Props) => 
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
-              {t.label}
+              <span>{t.label}{inWorkspace && <small className="mt-1 block text-xs normal-case tracking-normal text-muted-foreground">{completed[t.key] ? "In dieser Sitzung heruntergeladen" : plan.recommended.includes(t.key) ? "Für diesen Fall empfohlen" : "Weitere Vorlage"}</small>}</span>
             </button>
           );
         })}
@@ -402,9 +422,7 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange }: Props) => 
       <div className="border-b border-border p-6">
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div>
-            <span className="eyebrow flex items-center gap-2">
-              <FileText className="h-3 w-3" /> Falldokument
-            </span>
+            {!inWorkspace && <span className="eyebrow flex items-center gap-2"><FileText className="h-3 w-3" /> Falldokument</span>}
             <h3 className="mt-2 text-xl tracking-tight">
               {DOC_TYPES.find((d) => d.key === active)!.label}
             </h3>
@@ -426,10 +444,20 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange }: Props) => 
 
       <RequiredFields.Provider value={requirements}>
       <form ref={formRef} noValidate onSubmit={(event) => { event.preventDefault(); void exportCurrent(false); }} className="p-4 sm:p-6" onChange={() => { setDirtyDocs((previous) => ({ ...previous, [active]: true })); setCompleted((previous) => ({ ...previous, [active]: false })); }}>
+        <fieldset disabled={busy} className="min-w-0">
         <p className="mb-4 text-xs text-muted-foreground">„Verpflichtend“ kennzeichnet die Angaben für diese Vorlage. Bekannte Daten sind vorausgefüllt. Entwürfe können auch mit offenen Angaben heruntergeladen werden.</p>
+        {missing.length === 0 && <p role="status" className="mb-4 text-sm text-success">Vorlagenangaben vollständig. Inhalt und Nachweise vor der Weitergabe prüfen.</p>}
         {missing.length > 0 && <div className={`mb-5 border p-3 ${attempted ? "border-destructive/50" : "border-border"}`} role={attempted ? "alert" : "status"}>
           <p className="text-sm">Noch {missing.length} verpflichtende {missing.length === 1 ? "Angabe" : "Angaben"}:</p>
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{missing.map((item) => <li key={item.key}><button type="button" className="text-left text-xs text-primary underline" onClick={() => focusField(item.label)}>{item.label}</button></li>)}</ul>
+        </div>}
+        {active === "report" && <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Empfangende Behörde"><Input className={inputCls} value={report.recipient} onChange={e => setReport({ ...report, recipient: e.target.value })} /></Field>
+          <Field label="Behördliches Aktenzeichen"><Input className={inputCls} value={report.reference} onChange={e => setReport({ ...report, reference: e.target.value })} /></Field>
+          <Field label="Berichtsdatum"><Input type="date" className={inputCls} value={report.reportDate} onChange={e => setReport({ ...report, reportDate: e.target.value })} /></Field>
+          <Field label="Nächste Rückmeldung"><Input type="date" min={report.reportDate} className={inputCls} value={report.nextReview} onChange={e => setReport({ ...report, nextReview: e.target.value })} /></Field>
+          {([{ key: "condition", label: "Zustand / Beobachtungen" }, { key: "accommodation", label: "Aktuelle Unterbringung" }, { key: "measures", label: "Durchgeführte Maßnahmen" }, { key: "questions", label: "Rückfragen / weiterer Klärungsbedarf" }] as const).map(field => <Field key={field.key} label={field.label}><Textarea className={textareaCls} value={report[field.key]} onChange={e => setReport({ ...report, [field.key]: e.target.value })} /></Field>)}
+          <AttachmentsField value={reportFiles} onChange={files => { setReportFiles(files); setDirtyDocs(previous => ({ ...previous, report: true })); setCompleted(previous => ({ ...previous, report: false })); }} />
         </div>}
         {active === "intake" && <div className="grid gap-4 md:grid-cols-2">
           <Field label="Datum / Uhrzeit Aufnahme"><Input type="datetime-local" className={inputCls} value={intake.handoverAt} onChange={(e) => setIntake({ ...intake, handoverAt: e.target.value })} /></Field>
@@ -892,6 +920,7 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange }: Props) => 
           <Button type="button" variant="outline" disabled={busy} onClick={() => void exportCurrent(true)}>Entwurf herunterladen</Button>
           <Button type="submit" disabled={busy}><Download className="mr-2 h-4 w-4" />{busy ? "Wird erstellt …" : "Dokument erstellen (PDF + JSON)"}</Button>
         </div>
+        </fieldset>
       </form>
       </RequiredFields.Provider>
     </div>

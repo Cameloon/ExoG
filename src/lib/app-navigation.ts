@@ -8,8 +8,13 @@ export const roleHome = (role: AppRole): string => ({
 // Only local application destinations may survive a sign-in redirect.
 export function returnDestination(value: unknown): string | null {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || /[\\\r\n]/.test(value)) return null;
-  const path = value.split(/[?#]/)[0];
-  return /^\/(dashboard|care|wards|sentinels|account|admin|behoerde(?:\/network|\/verwaltung)?|shelters(?:\/[^/]+)?|sentinel(?:\/apply|\/network)?)$/.test(path) ? value : null;
+  let path = value.split(/[?#]/)[0];
+  if (path === "/workspace") path = "/dashboard";
+  else if (path.startsWith("/workspace/")) {
+    if (/^\/workspace\/(housing|documents|authority|identification|wards\/(manage|[^/]+)|behoerde\/vorgang)$/.test(path)) return value;
+    path = path.slice("/workspace".length);
+  }
+  return /^\/(dashboard|access|care|wards|sentinels|account|admin|behoerde(?:\/network|\/verwaltung)?|shelters(?:\/[^/]+)?|sentinel(?:\/apply|\/network)?)$/.test(path) ? value : null;
 }
 
 export function appNavigation(auth: Pick<AuthContextValue, "role" | "isAdmin" | "isBehoerde" | "isEinrichtung" | "isSentinel" | "canBrowseSentinels">) {

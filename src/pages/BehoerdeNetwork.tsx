@@ -1,6 +1,6 @@
 import { formatCapacity } from "@/lib/habitats";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
 import { GlowMap } from "@/components/GlowMap";
 import { mapRegionToState } from "@/lib/regionMap";
 import { geocode } from "@/lib/geocode";
