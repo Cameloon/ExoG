@@ -1,15 +1,36 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-18T19:47:52Z",
+  "generatedAt": "2026-11-19T18:25:44.566111+00:00",
   "title": "Design System: ExoGuard",
   "extensions": {
     "breakpoints": [
-      { "name": "workspace-mobile", "value": "700px" },
-      { "name": "workspace-rail", "value": "1023px" },
-      { "name": "container-max", "value": "1320px" }
+      {
+        "name": "workspace-mobile",
+        "value": "700px"
+      },
+      {
+        "name": "workspace-rail",
+        "value": "1023px"
+      },
+      {
+        "name": "workspace-section-stack",
+        "value": "1100px"
+      },
+      {
+        "name": "workspace-care-stack",
+        "value": "1300px"
+      },
+      {
+        "name": "workspace-wide-rail",
+        "value": "1400px"
+      }
     ],
     "motion": [
-      { "name": "workspace-navigation", "value": "160ms ease", "purpose": "Hover and active navigation state." }
+      {
+        "name": "workspace-navigation",
+        "value": "160ms ease",
+        "purpose": "Hover and active navigation state."
+      }
     ]
   },
   "components": [
@@ -48,10 +69,9 @@
     {
       "name": "Task Row",
       "kind": "custom",
-      "refersTo": "workspace-task-row",
-      "description": "Clickable task with a semantic urgency mark and secondary case context.",
-      "html": "<a class=\"ds-task-row\" href=\"#task\"><i aria-hidden=\"true\"></i><span><strong>Klimaprotokoll erfassen</strong><small>WARD-TEST · Klima · Morgen · 21:00</small></span></a>",
-      "css": ".ds-task-row{display:grid;grid-template-columns:8px 1fr;gap:14px;align-items:center;min-height:72px;padding:12px 16px;border-bottom:1px solid var(--color-border);color:var(--color-foreground);text-decoration:none}.ds-task-row i{width:8px;height:8px;background:var(--color-primary)}.ds-task-row strong{display:block;font:500 14px Geist,system-ui,sans-serif}.ds-task-row small{display:block;margin-top:4px;color:var(--color-muted-foreground);font:400 10px 'Geist Mono',monospace}.ds-task-row:hover{background:var(--color-secondary)}.ds-task-row:focus-visible{outline:2px solid var(--color-ring);outline-offset:-2px}"
+      "description": "Task completion control with title, due date and a separate animal-context action.",
+      "html": "<div class=\"ds-task-row\"><button aria-label=\"Erledigen: Klimaprotokoll erfassen\"></button><span><strong>Klimaprotokoll erfassen</strong><small>Heute · 21:00 · hoch</small><a href=\"#animal\">WARD-TEST · Tier anzeigen</a></span></div>",
+      "css": ".ds-task-row{display:flex;gap:10px;padding:12px 16px;border-top:1px solid hsl(var(--border));color:hsl(var(--foreground))}.ds-task-row>button{width:22px;height:22px;flex-shrink:0;background:transparent;border:1px solid hsl(var(--border))}.ds-task-row strong{display:block;font:500 12px Geist,system-ui,sans-serif}.ds-task-row small{display:block;margin-top:5px;color:hsl(var(--muted-foreground));font:400 10px Geist,system-ui,sans-serif}.ds-task-row a{display:block;margin-top:6px;font-size:11px;text-decoration:underline;text-underline-offset:3px}.ds-task-row button:focus-visible,.ds-task-row a:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}"
     }
   ],
   "narrative": {
@@ -61,10 +81,20 @@
       "Geist and Geist Mono typography.",
       "Neutral light/dark surfaces with an existing selectable accent.",
       "Square panels, thin borders, and semantic urgency colors.",
-      "Role-aware navigation and data."
+      "Role-aware navigation and data.",
+      "Distinct section layouts: daily agenda, animal dossier, care roster, occupancy board, contact directory and document station."
     ],
     "rules": [
-      { "name": "Evidence in view", "body": "Put real due work and urgent cases ahead of aggregate decoration.", "section": "layout" }
+      {
+        "name": "Evidence in view",
+        "body": "Put real due work and urgent cases ahead of aggregate decoration.",
+        "section": "layout"
+      },
+      {
+        "name": "Section-specific composition",
+        "body": "Reuse controls and data while giving each main section its own task-specific information architecture. Keep related actions inline.",
+        "section": "layout"
+      }
     ],
     "dos": [
       "Do show only workflows available to the authenticated role.",

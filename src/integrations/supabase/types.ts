@@ -879,6 +879,33 @@ export type Database = {
         }
         Relationships: []
       }
+      messages: {
+        Row: {
+          id: string
+          sender_id: string
+          recipient_id: string
+          body: string
+          read_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          sender_id: string
+          recipient_id: string
+          body: string
+          read_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          sender_id?: string
+          recipient_id?: string
+          body?: string
+          read_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       sentinel_change_requests: {
         Row: {
           id: string
@@ -938,6 +965,8 @@ export type Database = {
       match_ward_interest: { Args: { p_id: string }; Returns: undefined }
       respond_authority_ward_assignment_request: { Args: { p_id: string; p_accept: boolean }; Returns: string }
       can_browse_sentinels: { Args: Record<string, never>; Returns: boolean }
+      can_message: { Args: { _sender: string; _recipient: string }; Returns: boolean }
+      list_message_contacts: { Args: Record<string, never>; Returns: { user_id: string; display_name: string; role: string; region: string | null }[] }
       sentinel_region_counts: { Args: Record<string, never>; Returns: { region: string; total: number }[] }
       list_sentinels: {
         Args: { p_after?: string; p_limit?: number; p_search?: string; p_user_ids?: string[] }

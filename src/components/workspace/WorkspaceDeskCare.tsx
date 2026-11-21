@@ -7,7 +7,7 @@ import { validateRationale } from "@/lib/care-log-validation";
 import type { CareLog } from "@/lib/dashboard-data";
 import type { WorkspaceAnimal } from "./useWorkspaceData";
 import { toast } from "@/hooks/use-toast";
-export function DeskCareEntry({ animal, author }: { animal: WorkspaceAnimal; author: string }) {
+export function DeskCareEntry({ animal, author, onSaved }: { animal: WorkspaceAnimal; author: string; onSaved?: () => void }) {
   const client = useExternalSupabase();
   const [type,setType] = useState<CareLog["type"]>("Beobachtung");
   const [note,setNote] = useState(""); const [rationale,setRationale] = useState("");
@@ -23,7 +23,7 @@ export function DeskCareEntry({ animal, author }: { animal: WorkspaceAnimal; aut
     const validation = validateRationale(type,rationale,metrics);
     if (!validation.ok) { setError(validation.reason); return; }
     setSaving(true); setError(null);
-    try { await addCareLog(client,{ wardId: animal.id, authorName: author, type, note: note.trim(), rationale: rationale.trim(), metrics }); setNote(""); setRationale(""); setTempC(""); setHumidity(""); setFeedItem(""); setFeedAmountG(""); setBehavior(""); setType("Beobachtung"); toast({ title: "Pflegeeintrag gespeichert", description: "Der Eintrag ist im Pflegeverlauf der Tierakte verfügbar." }); } catch { setError("Eintrag nicht gespeichert. Deine Angaben bleiben erhalten. Bitte erneut versuchen."); } finally { setSaving(false); }
+    try { await addCareLog(client,{ wardId: animal.id, authorName: author, type, note: note.trim(), rationale: rationale.trim(), metrics }); setNote(""); setRationale(""); setTempC(""); setHumidity(""); setFeedItem(""); setFeedAmountG(""); setBehavior(""); setType("Beobachtung"); onSaved?.(); toast({ title: "Pflegeeintrag gespeichert", description: "Der Eintrag ist im Pflegeverlauf der Tierakte verfügbar." }); } catch { setError("Eintrag nicht gespeichert. Deine Angaben bleiben erhalten. Bitte erneut versuchen."); } finally { setSaving(false); }
   };
   return <WorkspaceCareComposer type={type} onType={setType} note={note} onNote={setNote} rationale={rationale} onRationale={setRationale} tempC={tempC} onTempC={setTempC} humidity={humidity} onHumidity={setHumidity} feedItem={feedItem} onFeedItem={setFeedItem} feedAmountG={feedAmountG} onFeedAmountG={setFeedAmountG} behavior={behavior} onBehavior={setBehavior} saving={saving} error={error} onSave={() => void save()} />;
 }

@@ -26,6 +26,8 @@ for (const file of fs.readdirSync(root).filter(f => f.endsWith('.sql')).sort()) 
   const migration = fs.readFileSync(new URL(file, root), 'utf8');
   await db.exec(migration);
   if (file === '00038_review_remediation.sql') await db.exec(migration);
+  if (file === '00042_case_files.sql' || file === '00043_document_archive.sql') await db.exec(migration);
+  if (file === '00045_messages.sql') await db.exec(migration);
 }
 console.log('Fresh migration replay and remediation replay passed');
 
@@ -53,6 +55,15 @@ await db.exec(`
     values ('${govWard}','authority','WARD-GOV','Rescue animal','b','c','s','Bayern','admin_only');
 `);
 
+// The paste-and-run live smoke file is itself transaction-wrapped and must pass.
+await db.exec(fs.readFileSync(new URL('../external-supabase/smoke-test-live-documents.sql', import.meta.url), 'utf8'));
+const schemaSmoke = await db.exec(fs.readFileSync(new URL('../external-supabase/smoke-test.sql', import.meta.url), 'utf8'));
+const smokeFailures = schemaSmoke
+  .flatMap(result => result.rows)
+  .filter(row => typeof row.result === 'string' && row.result !== 'ok');
+assert.deepEqual(smokeFailures, []);
+console.log('Transactional live-document smoke SQL passed');
+
 // Structured intake stays within the existing ward permissions.
 await actor('victim');
 assert.equal((await query(`select intake_type from public.ward_listings where id='${ward}'`))[0].intake_type, 'unknown');
@@ -63,6 +74,39 @@ await db.exec(`update public.ward_listings set intake_type='surrendered' where i
 await actor('victim');
 assert.equal((await query(`select intake_type from public.ward_listings where id='${ward}'`))[0].intake_type, 'found');
 console.log('Intake defaults, valid values and existing ownership restrictions passed');
+// Shared cases keep individual animal records and enforce ownership atomically.
+await actor('victim');
+const caseId=(await query(`select public.create_case_file('CASE-1','Gemeinsamer Vorgang',array['${ward}']::uuid[]) as id`))[0].id;
+assert.equal((await query(`select count(*)::int as n from public.case_file_wards where case_file_id='${caseId}'`))[0].n,1);
+await assert.rejects(()=>db.query(`select public.create_case_file('CASE-BAD','Unzulässige Zuordnung',array['${govWard}']::uuid[])`),/row-level security|policy|violates/i);
+assert.equal((await query(`select count(*)::int as n from public.case_files where reference='CASE-BAD'`))[0].n,0);
+await actor('ordinary');
+assert.equal((await query(`select count(*)::int as n from public.case_files where id='${caseId}'`))[0].n,0);
+await actor('victim');
+console.log('Shared case membership, owner isolation and atomic rollback passed');
+
+// Document archive revisions stay owner-scoped and validate referenced records.
+const [{id: docOne}] = await query(`select public.archive_document(
+  'tier-stammblatt','Stammblatt','animal','draft','${ward}'::uuid,null,
+  array['${ward}']::uuid[],'DOC-1','Amt','§ 2 TierSchG','{"values":{"markerId":"M-1"}}'::jsonb
+) as id`);
+assert.deepEqual((await query(`select version, owner_id, template_id from public.document_archive where id='${docOne}'`))[0],
+  { version: 1, owner_id: 'victim', template_id: 'tier-stammblatt' });
+const [{id: docTwo}] = await query(`select public.archive_document(
+  'tier-stammblatt','Stammblatt','animal','ready','${ward}'::uuid,null,
+  array['${ward}']::uuid[],'DOC-1','Amt','§ 2 TierSchG','{"values":{"markerId":"M-1"}}'::jsonb,'${docOne}'::uuid
+) as id`);
+assert.equal((await query(`select root_id, version, supersedes_id from public.document_archive where id='${docTwo}'`))[0].version, 2);
+assert.equal((await query(`select root_id from public.document_archive where id='${docTwo}'`))[0].root_id,
+  (await query(`select root_id from public.document_archive where id='${docOne}'`))[0].root_id);
+await actor('ordinary');
+assert.equal((await query('select count(*)::int as n from public.document_archive'))[0].n, 0);
+await assert.rejects(() => db.query(`select public.archive_document('tier-stammblatt','Fremd','animal','draft',null,null,'{}'::uuid[],null,null,null,'{}'::jsonb,'${docTwo}'::uuid)`), /nicht zugänglich|row-level security|policy/i);
+await actor('victim');
+await assert.rejects(() => db.query(`select public.archive_document('tier-stammblatt','Unzulässig','animal','draft',null,null,array['${govWard}']::uuid[])`), /nicht zugänglich|row-level security|policy/i);
+await assert.rejects(() => db.query(`select public.archive_document('tier-stammblatt','Unzulässig','planet','draft')`), /Unbekannter Dokumentbereich/);
+console.log('Document archive versions, owner isolation and reference validation passed');
+
 
 for (const [user, role] of [['shelter','einrichtung'],['gov','behoerde'],['admin','admin'],['approved_shelter','user']]) {
   await actor(user, role, 'Bayern');
@@ -126,6 +170,39 @@ await actor('authority','behoerde','Bayern');
 assert.equal((await query(`select status from public.authority_ward_assignment_requests where id='${competingRequest}'`))[0].status,'cancelled');
 assert.equal((await query(`select status from public.authority_ward_assignment_requests where id='${crossStateRequest}'`))[0].status,'cancelled');
 console.log('Authority requests require sentinel consent; decline preserves custody and acceptance transfers atomically');
+
+// Internal messages: participants only, sentinel-to-sentinel and authority
+// outreach, replies after first contact, no open relay or forged senders.
+await actor('sentinel');
+await denied(`insert into public.messages(sender_id,recipient_id,body) values ('sentinel','pending','Hallo')`);
+await denied(`insert into public.messages(sender_id,recipient_id,body) values ('sentinel','authority','Hallo')`);
+const [{ id: firstMessage }] = await query(`insert into public.messages(sender_id,recipient_id,body)
+  values ('sentinel','sentinel2','Hallo Kollegin') returning id`);
+assert.equal((await query('select count(*)::int as n from public.messages'))[0].n, 1);
+assert.ok((await query('select * from public.list_message_contacts()')).some(row => row.user_id === 'sentinel2'));
+assert.ok(!(await query('select * from public.list_message_contacts()')).some(row => row.user_id === 'pending'));
+await actor('authority', 'behoerde', 'Bayern');
+await db.exec(`insert into public.messages(sender_id,recipient_id,body) values ('authority','sentinel','Bitte um Rückmeldung')`);
+assert.equal((await query(`select count(*)::int as n from public.messages where recipient_id='sentinel'`))[0].n, 1);
+await denied(`insert into public.messages(sender_id,recipient_id,body) values ('authority','pending','Hallo')`);
+await actor('sentinel');
+const [{ id: replyMessage }] = await query(`insert into public.messages(sender_id,recipient_id,body)
+  values ('sentinel','authority','Rückmeldung folgt') returning id`);
+assert.ok((await query('select * from public.list_message_contacts()')).some(row => row.user_id === 'authority'));
+await db.exec(`update public.messages set read_at=now() where id='${replyMessage}'`);
+assert.equal((await query(`select read_at from public.messages where id='${replyMessage}'`))[0].read_at, null);
+await actor('sentinel2');
+assert.equal((await query('select count(*)::int as n from public.messages'))[0].n, 1);
+await denied(`insert into public.messages(sender_id,recipient_id,body) values ('sentinel','authority','Gefälscht')`);
+await db.exec(`update public.messages set read_at=now() where id='${firstMessage}'`);
+assert.notEqual((await query(`select read_at from public.messages where id='${firstMessage}'`))[0].read_at, null);
+await actor('ordinary');
+assert.equal((await query('select count(*)::int as n from public.messages'))[0].n, 0);
+await denied('select * from public.list_message_contacts()');
+await denied(`insert into public.messages(sender_id,recipient_id,body) values ('ordinary','sentinel','Hallo')`);
+await actor('shelter', 'einrichtung', 'Bayern');
+await denied(`select * from public.list_message_contacts()`);
+console.log('Participant-only messaging, role boundaries and read receipts passed');
 
 await actor('new_authority','behoerde');
 await denied("insert into public.profiles(id,region) values ('new_authority','Berlin')");

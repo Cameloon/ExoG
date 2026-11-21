@@ -1,42 +1,28 @@
 ---
 version: 1
 slug: "src-pages-workspacehome-tsx"
-primary_target: "src/pages/WorkspaceHome.tsx"
-related_targets: []
+primary_target: "src/components/workspace/WorkspaceWorkbench.tsx"
+related_targets: ["src/components/workspace/WorkspaceShell.tsx", "src/components/workspace/workbench.css"]
 ---
 
-# ExoGuard parallel workspace
+# Integrierter ExoGuard-Arbeitsplatz
 
-## Scope and mode
+Mode: Operate. Scope: `/workspace/*` core navigation and operational animal workflows.
 
-A new authenticated, role-aware interface under `/workspace/*` for the same ExoGuard product. Operate surface. It must remain parallel to the current routes; it is not a replacement or a tab inside `/shelters`.
+THESIS: Every main section uses a distinct task-specific architecture. Today is an agenda and attention overview; Animals is a dossier with side index; Care is a horizontal patient roster with composition and history; Housing is a capacity/occupancy board; Contacts is a directory with tasks; Documents is a document station with case selector and contextual preparation checklist. Reuse actions and record data, not whole page layouts.
 
-## Audience, job, proof, and constraints
+OWN-WORLD: Preserve the user's pinned Geist/Geist Mono, neutral dark/light surfaces, existing selectable accent, square controls and fine borders. No new brand identity.
 
-Authorities, Sentinels, shelters/institutions, administrators, and applicants need to reach the work allowed to their role and understand the next useful action. Reuse the current account, data, permissions, and workflow commands. Existing route behavior and authorization remain unchanged. Keep all current capabilities reachable under the new prefix; do not fabricate live status or demo data.
+STORY: Six primary areas follow the Plan PRD. Core work happens on one canvas: care and tasks beside history, with related documents and placement actions expanding in place. Intake/edit is embedded. Contacts combine directory and operational tasks. Specialist legacy flows remain reachable; no unavailable archive or authority connector is presented as working.
 
-## Direction contract
+FIRST VIEWPORT: Compact page heading and live counts, search/filter, narrow animal index and selected case. Housing, status and record checks lead into editable care and tasks. Mobile keeps the index horizontally scrollable rather than pushing the user into another screen.
 
-THESIS: Let the user switch between a Fallphasen board and a Fall-Werkbank; both keep real work ahead of generic metrics and keep the case, animal, and next permitted action in view.
+QUALITY BAR: Selected animal stays apparent; daily care does not require route navigation; draft changes survive cancelled navigation and template changes; forms remain readable at 390/768/1440px; no invented legal or clinical status. Documentation: docs/WORKSPACE-UMBAU.md maps implemented behavior to the Plan and explicitly identifies backend gaps.
 
-OWN-WORLD: Inherit ExoGuard's current visual language: Geist and Geist Mono, deep neutral surfaces, crisp square geometry, thin borders, switchable existing accent, and semantic urgency colors. No new identity, type system, decorative material, or control vocabulary.
+Code-led implementation, no approved image comp. No generated raster assets. Browser captures use synthetic fixtures only. Detector warnings for Geist are intentional because the user pins the current style; type-ramp advisories are documented in DESIGN.md. Earlier independent review confirmed integrated direction and found draft reset and light case-ID contrast issues; both corrected. User then explicitly requested different layouts for every main section. Final review must assess this differentiated architecture.
 
-STORY: Authorities start in Fallphasen and can switch into a case workbench. Sentinels and institutions start in the Fall-Werkbank for care logs, documents, and history, and can switch to the phase view. All views use the same authorized account and workflow operations; the old interface remains available.
+## Final verification
 
-FIRST VIEWPORT: Compact product header with the two view choices above a persistent role navigation rail. Fallphasen uses four status columns: In Prüfung, Verfügbar/Triage, Platziert/Pflege, and Zurückgezogen. Fall-Werkbank keeps the case list beside the selected case and its care, document, or history tabs. On mobile, navigation becomes a menu, columns stack, and case list/detail can be visited one screen at a time.
+Fresh independent review of the differentiated architecture: fix, limited to three eyebrow labels. Labels removed and Today/Documents recaptured. Reviewer verdict pass: **ship at the bounded fix-list scope**, all three required items resolved (labels, captures, production build). Mobile Care scroll depth remains a nonblocking observation. An earlier reviewer attempt failed due a usage limit and was replaced by this fresh review.
 
-FORM: Roles-first workbench selected from the three dealt structures, extended by the user's two-mode brief; seed:cb7c2bb831b5108e.
-
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
-
-## Care workflow revision · 2026-11-18
-
-The user explicitly delegated structure and UX decisions while pinning the existing visual style. The care workbench now centers on the selected animal: a searchable index on desktop, a compact animal selector on mobile, and three areas for care, documents, and animal records/photos. A compact summary replaces the large metric strip. Tasks link directly to their animal; the existing task and enclosure management remains reachable.
-
-Care composition asks for the action first and then reveals relevant fields. Water is a distinct entry point into the existing Reinigung record type, explicitly labeled, without fabricated completion notes. Feeding and climate validation includes entered metrics. The current animal's paginated history sits alongside composition at wider desktop widths and below it on mobile. Documents show recommended templates in the same animal context. Draft protection covers metric-only drafts and animal changes; pending save blocks navigation.
-
-Visual authority remains DESIGN.md and the incumbent implementation: existing Geist/Geist Mono, theme/accent tokens, square edges, flat surfaces and thin borders. No global token or visual-system replacement. Browser evidence uses synthetic fixtures, not live deployment evidence.
-
-### Verification
-
-Independent finish review: SHIP after resolving its single P2 finding (mobile empty animal list must retain its message and recovery action). Reviewer verified the fix in code and `.impeccable/review/empty-mobile.png`. Required visual captures: desktop.png, mobile.png, animal-record-desktop.png, documents-desktop.png, documents-mobile.png. Production build, TypeScript, targeted ESLint, 38 unit tests and final 14 care/document browser regressions passed. An earlier 13-test role/workbench batch also passed. Full-suite attempt was interrupted by process termination after 26 passing tests; no full-suite success is claimed. Existing DESIGN.md and design.json are retained because the visual system is unchanged; detector reported only typography advisories against the abbreviated documented type ramp.
+40 unit tests passed. Typecheck and lint passed (five existing shared UI fast-refresh warnings). 24 relevant browser tests passed after the section-specific reconstruction; targeted draft-preservation and final capture reruns passed. Full regression run before this final layout pass had 56/57 passing; the remaining stale page-title expectation was updated and passed in the targeted run. Final production build completed; bundle-size and mixed-import warnings remain nonblocking. No production account or authority service used.

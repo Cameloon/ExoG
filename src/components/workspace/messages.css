@@ -1,0 +1,35 @@
+.messages{max-width:1240px;margin-inline:auto}
+.messages-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start;margin-top:28px}
+.messages-sidebar{min-width:0;border:1px solid hsl(var(--border));background:hsl(var(--card));}
+.messages-new{display:grid;gap:7px;padding:13px;border-bottom:1px solid hsl(var(--border));font-size:11px;color:hsl(var(--muted-foreground))}
+.messages-new select{min-width:0;height:34px;border:1px solid hsl(var(--border));background:hsl(var(--background));color:hsl(var(--foreground));padding:0 8px;font-size:12px}
+.messages-list{max-height:58vh;overflow:auto}
+.messages-thread{display:grid;gap:5px;width:100%;border-bottom:1px solid hsl(var(--border));padding:12px 13px;text-align:left}
+.messages-thread:hover,.messages-thread.is-active{background:hsl(var(--secondary))}
+.messages-thread:focus-visible{position:relative;z-index:1;outline:2px solid hsl(var(--ring));outline-offset:-2px}
+.messages-thread-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.messages-thread-top strong{font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.messages-unread{border:1px solid hsl(var(--primary));padding:1px 5px;color:hsl(var(--primary));font:9px 'Geist Mono',monospace;text-transform:uppercase;letter-spacing:.08em;white-space:nowrap}
+.messages-thread-preview{overflow:hidden;color:hsl(var(--muted-foreground));font-size:11px;line-height:1.5;text-overflow:ellipsis;white-space:nowrap}
+.messages-thread-date{color:hsl(var(--muted-foreground));font-size:10px}
+.messages-pane{display:flex;min-height:480px;min-width:0;flex-direction:column;border:1px solid hsl(var(--border));background:hsl(var(--card))}
+.messages-pane-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid hsl(var(--border));padding:14px 18px}
+.messages-pane-head h2{font-size:16px;font-weight:500}
+.messages-pane-head p{margin-top:4px;color:hsl(var(--muted-foreground));font-size:11px}
+.messages-log{display:grid;align-content:start;gap:12px;max-height:46vh;overflow:auto;padding:18px}
+.messages-bubble{max-width:78%;border:1px solid hsl(var(--border));background:hsl(var(--background));padding:10px 12px}
+.messages-bubble.is-mine{margin-left:auto;border-color:hsl(var(--primary)/.35);background:hsl(var(--secondary))}
+.messages-bubble p{overflow-wrap:anywhere;font-size:12px;line-height:1.6;white-space:pre-wrap}
+.messages-bubble small{display:block;margin-top:7px;color:hsl(var(--muted-foreground));font-size:10px}
+.messages-compose{display:grid;gap:8px;margin-top:auto;border-top:1px solid hsl(var(--border));padding:14px 18px 18px}
+.messages-compose label{font-size:11px;color:hsl(var(--muted-foreground))}
+.messages-compose textarea{min-height:86px;resize:vertical}
+.messages-compose-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.messages-compose-actions>span{color:hsl(var(--muted-foreground));font:10px 'Geist Mono',monospace}
+.messages-send-error{color:hsl(var(--destructive));font-size:11px}
+.messages-empty{padding:18px;color:hsl(var(--muted-foreground));font-size:12px;line-height:1.6}
+.messages-placeholder{display:grid;place-items:center;align-content:center;gap:8px;min-height:480px;padding:28px;text-align:center}
+.messages-placeholder svg{width:28px;height:28px;color:hsl(var(--primary))}
+.messages-placeholder h2{font-size:17px;font-weight:500}
+.messages-placeholder p{max-width:46ch;color:hsl(var(--muted-foreground));font-size:12px;line-height:1.6}
+@media(max-width:860px){.messages-layout{grid-template-columns:minmax(0,1fr)}.messages-list{max-height:34vh}.messages-log{max-height:none}.messages-pane{min-height:0}.messages-placeholder{min-height:220px}}

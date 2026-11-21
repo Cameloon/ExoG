@@ -18,7 +18,8 @@ const WorkspaceAdmin = lazy(() => import("./components/workspace/WorkspaceAdmin"
 const WorkspaceIntake = lazy(() => import("./components/workspace/WorkspaceIntake"));
 const WorkspaceSettings = lazy(() => import("./components/workspace/WorkspaceSettings"));
 const WorkspaceNetwork = lazy(() => import("./components/workspace/WorkspaceNetwork"));
-const WorkspaceDesk = lazy(() => import("./components/workspace/WorkspaceDesk"));
+const WorkspaceMessages = lazy(() => import("./components/workspace/WorkspaceMessages"));
+const WorkspaceDesk = lazy(() => import("./components/workspace/WorkspaceWorkbench"));
 const AccessOverview = lazy(() => import("./pages/AccessOverview.tsx"));
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
 const SentinelPath = lazy(() => import("./pages/SentinelPath.tsx"));
@@ -113,8 +114,11 @@ const AppShellRoot = () => {
                   <Route path="care" element={<WorkspaceDesk area="care" />} />
                   <Route path="housing" element={<WorkspaceDesk area="housing" />} />
                   <Route path="documents" element={<WorkspaceDesk area="documents" />} />
+                  <Route path="placements" element={<WorkspaceDesk area="placements" />} />
+                  <Route path="contacts" element={<WorkspaceDesk area="contacts" />} />
                   <Route path="authority" element={<WorkspaceDesk area="authority" />} />
                   <Route path="identification" element={<WorkspaceDesk area="identification" />} />
+                  <Route path="messages" element={<WorkspaceMessages />} />
                   <Route path="wards" element={<WorkspaceDesk area="animals" />} />
                   <Route path="wards/manage" element={<WorkspaceIntake />} />
                   <Route path="wards/advanced" element={<Wards />} />

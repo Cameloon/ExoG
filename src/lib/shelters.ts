@@ -256,3 +256,56 @@ export async function setInterestStatus(
     : await supabase.from("ward_interest").update({ status }).eq("id", id).select("id").single();
   if (error) throw error;
 }
+
+// Adoption marketplace: wards a vetted sentinel may browse. RLS already limits
+// rows to vetted_only + available/under_review for approved sentinels, so this
+// never exposes admin_only or placed/withdrawn animals to applicants.
+export async function fetchAvailableWards(
+  supabase: SupabaseClient<Database>,
+  opts?: { search?: string; region?: string | null; limit?: number },
+): Promise<Ward[]> {
+  let q = supabase.from("ward_listings").select("*")
+    .in("status", ["available", "under_review"])
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+  if (opts?.region) q = q.eq("region", opts.region);
+  if (opts?.search) {
+    const term = opts.search.slice(0, 120).replace(/["\\]/g, " ");
+    q = q.or(["common_name", "case_code", "scientific_name", "region"].map((f) => `${f}.ilike."%${term}%"`).join(","));
+  }
+  const { data, error } = await q.limit(opts?.limit ?? 100);
+  if (error) throw error;
+  return (data ?? []) as Ward[];
+}
+
+export type MyWardInterest = { id: string; ward_id: string; status: string; message: string; consultation_requested: boolean; created_at: string };
+export async function fetchMyWardInterests(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<MyWardInterest[]> {
+  const { data, error } = await supabase.from("ward_interest")
+    .select("id, ward_id, status, message, consultation_requested, created_at")
+    .eq("applicant_id", userId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as MyWardInterest[];
+}
+
+export async function submitWardInterest(
+  supabase: SupabaseClient<Database>,
+  input: { wardId: string; applicantId: string; message: string; consultationRequested: boolean },
+): Promise<void> {
+  const { error } = await supabase.from("ward_interest").insert({
+    ward_id: input.wardId, applicant_id: input.applicantId,
+    message: input.message, consultation_requested: input.consultationRequested,
+  });
+  if (error) throw error;
+}
+
+export async function withdrawWardInterest(
+  supabase: SupabaseClient<Database>,
+  id: string,
+): Promise<void> {
+  const { error } = await supabase.from("ward_interest").update({ status: "withdrawn" }).eq("id", id).select("id").single();
+  if (error) throw error;
+}

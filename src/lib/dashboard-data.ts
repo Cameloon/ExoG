@@ -181,7 +181,7 @@ export interface Duty {
   dueIso: string; // for sorting
   priority: DutyPriority;
   done: boolean;
-  category: "Fütterung" | "Medizin" | "Klima" | "Behörde" | "Reinigung" | "Übergabe";
+  category: "Fütterung" | "Medizin" | "Klima" | "Behörde" | "Reinigung" | "Übergabe" | "Termin";
 }
 
 export const DUTIES: Duty[] = [

@@ -1,0 +1,4 @@
+.species-suggestions{margin-top:6px;max-height:280px;overflow:auto;border:1px solid hsl(var(--border));background:hsl(var(--card))}
+.species-suggestions button{display:flex;align-items:start;justify-content:space-between;gap:10px;width:100%;padding:9px 11px;text-align:left;border-bottom:1px solid hsl(var(--border));font-size:12px}
+.species-suggestions button:hover,.species-suggestions button:focus-visible{background:hsl(var(--secondary));outline:2px solid hsl(var(--ring));outline-offset:-2px}
+.species-suggestions strong,.species-suggestions small{display:block}.species-suggestions strong{font-weight:600}.species-suggestions small{font-size:10px;color:hsl(var(--muted-foreground));margin-top:3px}.species-suggestion-meta{font-size:10px;white-space:nowrap;color:hsl(var(--foreground))}

@@ -35,7 +35,7 @@ Postgres patching, GoTrue and storage at once.
 
 - [ ] Create the project in **eu-central-1** or **eu-west-1** (your
       `docs/08_Cloud_C5_Hosting.md` claims EU processing).
-- [ ] Migrations: on a **fresh** project run `external-supabase/migrations/00001…00041.sql`
+- [ ] Migrations: on a **fresh** project run `external-supabase/migrations/00001…00045.sql`
       in filename order, then `smoke-test.sql` — every block must return `ok`.
 
 > ⚠️ **`SETUP.md` §3 said "each file is idempotent, so re-running one is safe". That was false**
@@ -49,6 +49,24 @@ Postgres patching, GoTrue and storage at once.
       `external-supabase/migrations/00041_authority_ward_assignment_requests.sql`
       before deploying the matching frontend. It adds the authority-to-sentinel
       request/consent workflow.
+- [ ] On projects already migrated through 00041, apply
+      `external-supabase/migrations/00042_case_files.sql`, then
+      `external-supabase/migrations/00043_document_archive.sql`, then
+      `external-supabase/migrations/00044_case_file_grants.sql`. The case-file
+      and document-archive files were renumbered because the authority workflow
+      already owns version 00041. All three files are safe to re-run after a
+      partial attempt; 00044 alone repairs the missing table grants if 00042 is
+      already recorded in the migration history.
+- [ ] For the sidebar board and internal messages, apply
+      `external-supabase/migrations/00045_messages.sql` after 00044. It adds
+      participant-only sentinel/authority/admin messages and their contact
+      list. Without it, `/workspace/messages` and the message count stay
+      unavailable; task counts continue to work.
+- [ ] Verify with `external-supabase/smoke-test.sql` (every block must return
+      `ok`) and `external-supabase/smoke-test-live-documents.sql` (writes one
+      case file and two archive revisions inside a transaction, checks
+      cross-account isolation, then rolls everything back). The live test needs
+      at least one existing `ward_listings` row.
 
 - [ ] Migration drift check — the audit found the current live project is
       missing **`00036_shelter_directory_invoker.sql`**: `shelter_contacts`
@@ -257,4 +275,4 @@ $SSH 'journalctl -u nginx --since "5 min ago" -p warning --no-pager'
 
 For the post-login UX release and migration 00039, see [POST_LOGIN_UX_REVIEW.md](POST_LOGIN_UX_REVIEW.md). Apply 00039 after the security remediation through 00038, before publishing this branch’s frontend.
 
-The Dashboard-fixes integration and intake/document workflow additionally require migration 00040. The authority-to-sentinel request workflow requires migration 00041. See [DASHBOARD_WORKFLOW_INTEGRATION.md](DASHBOARD_WORKFLOW_INTEGRATION.md) for the included changes and rollout order.
+The Dashboard-fixes integration and intake/document workflow additionally require migration 00040. The authority-to-sentinel request workflow requires migration 00041. Shared case files and the versioned document archive require migrations 00042, 00043 and the 00044 grant repair. Internal messages and the sidebar board require migration 00045. See [DASHBOARD_WORKFLOW_INTEGRATION.md](DASHBOARD_WORKFLOW_INTEGRATION.md) for the included changes and rollout order.

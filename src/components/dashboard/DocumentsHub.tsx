@@ -188,6 +188,7 @@ type Props = {
   sentinel: SentinelProfile;
   onDirtyChange?: (dirty: boolean) => void;
   initialDocument?: DocumentKey;
+  compact?: boolean;
   onBusyChange?: (busy: boolean) => void;
 };
 
@@ -239,7 +240,7 @@ const Field = ({ label, children }: { label: string; children: React.ReactNode }
   </div>;
 };
 
-export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange, initialDocument, onBusyChange }: Props) => {
+export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange, initialDocument, onBusyChange, compact = false }: Props) => {
   const { pathname } = useLocation();
   const inWorkspace = pathname.startsWith("/workspace");
   const [dirtyDocs, setDirtyDocs] = useState<Partial<Record<DocKey, boolean>>>({});
@@ -252,7 +253,7 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange, initialDocum
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   const plan = documentPlan(caseRecord);
-  const [active, setActive] = useState<DocKey>(initialDocument ?? plan.primary);
+  const [active, setActive] = useState<DocKey>(DOC_TYPES.some(t => t.key === initialDocument) ? initialDocument! : plan.primary);
   const formRef = useRef<HTMLFormElement>(null);
   const [attempted, setAttempted] = useState(false);
   const [completed, setCompleted] = useState<Partial<Record<DocKey, boolean>>>({});
@@ -378,7 +379,7 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange, initialDocum
 
   return (
     <div className={inWorkspace ? "workspace-documents" : "border border-border bg-surface"}>
-      <div className="border-b border-border p-5">
+      <div hidden={compact} className="border-b border-border p-5">
         <h3 className="font-display text-xl">Dokumente für diesen Fall</h3>
         <p className="mt-2 text-sm">{caseRecord.german} · {plan.protection.label} · {INTAKE_TYPES[plan.origin]}</p>
         <p className="mt-2 text-xs text-muted-foreground">Tierdaten werden aus der Akte übernommen. Vorausgewählte Vorlagen passen zum Aufnahmegrund; weitere Vorlagen bleiben erreichbar.</p>
@@ -392,13 +393,14 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange, initialDocum
         }
         {caseRecord.wardId && <Link onClick={(event) => { if (!inWorkspace && dirty && !window.confirm("Dokumentangaben verwerfen und Tierdaten bearbeiten?")) event.preventDefault(); }} to={`/wards?search=${encodeURIComponent(caseRecord.id)}&edit=${caseRecord.wardId}`} className="mt-3 inline-block text-xs text-primary underline">Tierdaten / Aufnahmegrund bearbeiten</Link>}
       </div>
-      <div className="border-b border-border px-5 py-3">
+      <div hidden={compact} className="border-b border-border px-5 py-3">
         <button type="button" className="text-left text-sm underline underline-offset-4" aria-expanded={showGuide} onClick={() => setShowGuide(!showGuide)}>Ablauf & Weitergabe an die Behörde</button>
         {showGuide && <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground"><li>Passende Vorlage wählen und offene Angaben ergänzen.</li><li>PDF, strukturierte Daten und Anlagen herunterladen, prüfen und bei Bedarf unterschreiben.</li><li>Über den vereinbarten Kanal an die zuständige Behörde übermitteln und den Eingang separat dokumentieren.</li></ol>}
         <p className="mt-2 text-xs text-muted-foreground">Angaben bleiben nur während dieser Ansicht erhalten. Downloads werden nicht als gespeicherte Tierdokumente abgelegt oder automatisch versandt.</p>
       </div>
-      {/* Tab strip */}
-      <div className={inWorkspace ? "workspace-document-choices" : "flex flex-wrap gap-px bg-border"}>
+      {/* The workbench keeps template selection in the current animal context. */}
+      {compact && <label className="grid gap-2 border-b border-border p-4 text-sm">Dokumentvorlage<select aria-label="Dokumentvorlage" className="h-10 border border-border bg-background px-3" value={active} disabled={busy} onChange={e => { setActive(e.target.value as DocKey); setAttempted(false); }}>{[...DOC_TYPES].sort((a,b) => Number(plan.recommended.includes(b.key)) - Number(plan.recommended.includes(a.key))).map(t => <option value={t.key} key={t.key}>{t.label}{plan.recommended.includes(t.key) ? " · empfohlen" : ""}</option>)}</select></label>}
+      <div hidden={compact} className={inWorkspace ? "workspace-document-choices" : "flex flex-wrap gap-px bg-border"}>
         {[...DOC_TYPES].sort((a, b) => Number(plan.recommended.includes(b.key)) - Number(plan.recommended.includes(a.key))).map((t) => {
           const Icon = t.icon;
           return (

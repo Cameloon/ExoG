@@ -1,5 +1,8 @@
 -- Migration smoke test — run in Supabase SQL Editor after each migration
 -- batch. Every query must return "ok"; anything else = schema drift.
+-- Some older checks intentionally return 0 rows when they pass (they list
+-- forbidden conditions). Only explicit FAIL values or unexpected rows are
+-- problems. The labeled workflow/column checks at the end must say "ok".
 -- (ponytail: one file, paste-and-run, no CLI runner needed.)
 
 -- 1) Expected tables exist
@@ -22,7 +25,8 @@ where to_regclass('public.profiles') is not null
   and to_regclass('public.role_change_log') is not null
   and to_regclass('public.sentinel_change_requests') is not null
   and to_regclass('public.shelter_directory') is not null
-  and to_regclass('public.shelter_contacts') is not null;
+  and to_regclass('public.shelter_contacts') is not null
+  and to_regclass('public.messages') is not null;
 
 -- 2) RLS enabled on all custody tables
 select 'ok' as result
@@ -33,7 +37,7 @@ where n.nspname = 'public'
                      'ward_listings','ward_interest','shelters','sentinel_shelter_requests','authority_ward_assignment_requests',
                     'pending_shelter_requests','care_logs','identification_requests',
                     'identification_votes','transport_logs','change_log','role_change_log',
-                    'sentinel_change_requests','shelter_contacts')
+                    'sentinel_change_requests','shelter_contacts','messages')
   and not c.relrowsecurity;
 
 -- (expect 0 rows)
@@ -142,3 +146,82 @@ select case when exists (
   and table_name='ward_listings' and column_name='intake_type' and is_nullable='NO'
 ) and exists (select 1 from pg_constraint where conname='ward_intake_type_valid')
 then 'ok' else 'FAIL: intake migration 00040 missing' end as intake_workflow;
+
+-- Shared case files (00042). Re-runnable migration; missing table or policy = not applied.
+select case when
+  to_regclass('public.case_files') is not null
+  and to_regclass('public.case_file_wards') is not null
+  and to_regprocedure('public.create_case_file(text,text,uuid[],text,text,date,text,text,text)') is not null
+  and (select relrowsecurity from pg_class where oid = 'public.case_files'::regclass)
+  and (select relrowsecurity from pg_class where oid = 'public.case_file_wards'::regclass)
+  and (select count(*) from pg_policies where schemaname = 'public' and tablename = 'case_files'
+       and policyname in ('Case files: owner read','Case files: owner create','Case files: owner update')) = 3
+  and (select count(*) from pg_policies where schemaname = 'public' and tablename = 'case_file_wards'
+       and policyname in ('Case membership: owner read','Case membership: owned animal add','Case membership: owner remove')) = 3
+  and has_function_privilege('authenticated','public.create_case_file(text,text,uuid[],text,text,date,text,text,text)','EXECUTE')
+  and not has_function_privilege('anon','public.create_case_file(text,text,uuid[],text,text,date,text,text,text)','EXECUTE')
+  and has_table_privilege('authenticated','public.case_files','SELECT')
+  and has_table_privilege('authenticated','public.case_files','INSERT')
+  and has_table_privilege('authenticated','public.case_files','UPDATE')
+  and has_table_privilege('authenticated','public.case_file_wards','SELECT')
+  and has_table_privilege('authenticated','public.case_file_wards','INSERT')
+  and has_table_privilege('authenticated','public.case_file_wards','DELETE')
+  and not has_table_privilege('anon','public.case_files','SELECT')
+then 'ok' else 'FAIL: case-file migration 00042 missing or incomplete' end as case_files_workflow;
+
+select case when (
+  select count(*) from information_schema.columns
+  where table_schema = 'public' and table_name = 'case_files'
+    and column_name in ('id','owner_id','reference','title','authority_name','authority_reference',
+                        'event_date','event_location','shared_origin','notes','created_at','updated_at')
+) = 12 then 'ok' else 'FAIL: case_files columns incomplete' end as case_files_columns;
+
+-- Versioned document archive (00043).
+select case when
+  to_regclass('public.document_archive') is not null
+  and to_regprocedure('public.archive_document(text,text,text,text,uuid,uuid,uuid[],text,text,text,jsonb,uuid)') is not null
+  and (select relrowsecurity from pg_class where oid = 'public.document_archive'::regclass)
+  and (select count(*) from pg_policies where schemaname = 'public' and tablename = 'document_archive'
+       and policyname in ('Documents: owner select','Documents: owner insert','Documents: owner update','Documents: owner delete')) = 4
+  and has_function_privilege('authenticated','public.archive_document(text,text,text,text,uuid,uuid,uuid[],text,text,text,jsonb,uuid)','EXECUTE')
+  and not has_function_privilege('anon','public.archive_document(text,text,text,text,uuid,uuid,uuid[],text,text,text,jsonb,uuid)','EXECUTE')
+  and has_table_privilege('authenticated','public.document_archive','SELECT')
+  and has_table_privilege('authenticated','public.document_archive','INSERT')
+  and has_table_privilege('authenticated','public.document_archive','UPDATE')
+  and has_table_privilege('authenticated','public.document_archive','DELETE')
+  and not has_table_privilege('anon','public.document_archive','SELECT')
+  and exists (select 1 from pg_constraint where conrelid = 'public.document_archive'::regclass and conname = 'document_archive_version_unique')
+  and exists (select 1 from pg_constraint where conrelid = 'public.document_archive'::regclass and conname = 'document_archive_scope')
+  and exists (select 1 from pg_constraint where conrelid = 'public.document_archive'::regclass and conname = 'document_archive_status')
+then 'ok' else 'FAIL: document-archive migration 00043 missing or incomplete' end as document_archive_workflow;
+
+select case when (
+  select count(*) from information_schema.columns
+  where table_schema = 'public' and table_name = 'document_archive'
+    and column_name in ('id','root_id','owner_id','template_id','title','scope','status','version','ward_id',
+                        'case_file_id','animal_ids','reference','recipient','legal_basis','data','supersedes_id',
+                        'created_at','updated_at')
+) = 18 then 'ok' else 'FAIL: document_archive columns incomplete' end as document_archive_columns;
+
+-- Internal messages (00045).
+select case when
+  to_regclass('public.messages') is not null
+  and (select relrowsecurity from pg_class where oid = 'public.messages'::regclass)
+  and (select count(*) from pg_policies where schemaname = 'public' and tablename = 'messages'
+       and policyname in ('Messages: participants read','Messages: sender insert','Messages: recipient read')) = 3
+  and to_regprocedure('public.can_message(text,text)') is not null
+  and to_regprocedure('public.list_message_contacts()') is not null
+  and has_function_privilege('authenticated','public.can_message(text,text)','EXECUTE')
+  and has_function_privilege('authenticated','public.list_message_contacts()','EXECUTE')
+  and not has_function_privilege('anon','public.can_message(text,text)','EXECUTE')
+  and not has_function_privilege('anon','public.list_message_contacts()','EXECUTE')
+  and has_table_privilege('authenticated','public.messages','SELECT')
+  and has_table_privilege('authenticated','public.messages','INSERT')
+  and has_column_privilege('authenticated','public.messages','read_at','UPDATE')
+then 'ok' else 'FAIL: messages migration 00045 missing or incomplete' end as messages_workflow;
+
+select case when (
+  select count(*) from information_schema.columns
+  where table_schema = 'public' and table_name = 'messages'
+    and column_name in ('id','sender_id','recipient_id','body','read_at','created_at')
+) = 6 then 'ok' else 'FAIL: messages columns incomplete' end as messages_columns;

@@ -94,7 +94,7 @@ The app uses neutral light and dark surfaces. The accent is selected by the user
 
 ## Layout
 
-The application uses a centered, fluid container with a 1320px maximum width and 24px horizontal padding. The parallel workspace uses a 232px left rail beside the content, with a 64px sticky header and a two-option switch between Fallphasen and Fall-Werkbank. Behörde defaults to phases; Sentinels and institutions default to the workbench. Phase columns reflow from four to two to one; the rail collapses to a menu below 1024px. Task, case, and account context stack on narrow screens.
+The public application keeps its centered fluid container. `/workspace` uses a 64px sticky header, a 200–232px role rail with six primary areas, and a fluid workbench up to 1700px wide. A 185–216px animal index stays beside the selected record. Status, housing and checks precede a care/task/history split; document forms, placements and authority actions open in place. Embedded intake replaces the record temporarily and returns to the same context. The rail becomes a menu below 1024px; below 700px the animal index scrolls horizontally and record sections stack. No phase/workbench mode switch or record tabs are used.
 
 ## Elevation & Depth
 
@@ -142,3 +142,11 @@ The app skin uses square corners (`--radius: 0rem`) and 1px borders. Panels and 
 - **Don't** bypass role checks when adding a workspace route or shortcut.
 - **Don't** change the established type, color, or shape system for the parallel interface.
 - **Don't** use color alone to communicate urgency or status.
+
+## Integrated workspace density
+
+The user explicitly pins the existing Geist/Geist Mono typography, neutral surfaces and selectable accent. Operational text uses 12–14px; secondary IDs and metadata use 10–11px. Record titles use 19–21px and page titles 25–28px. Fine borders distinguish neighboring work areas; avoid a separate card for every datum. This documented density is intentional. Inputs retain visible labels, focus rings and native semantics. Actual task, care and document actions remain in the selected animal context.
+
+## Section-specific composition · latest direction
+
+Do not reuse the same workbench canvas across every section. Today uses a wide agenda with a narrower attention list and bottom handoff links. Animals uses the vertical master/detail dossier. Care uses a horizontal roster with a broad treatment-entry surface. Housing uses an occupancy board and unassigned queue, followed by operational tasks and external capacity. Documents uses a full-width preparation header and paper-like form beside case context. Contacts uses directories and an adjacent task list. Shared controls, tokens and inline actions bind these different layouts into the same product.

@@ -29,6 +29,14 @@ async function setup(page: Page, role: string, fail = "", profileEnclosures: unk
   const calls: { path: string; method: string; body: unknown }[] = [];
   let storedWard = { ...ward };
   let storedAssignmentRequests = incomingRequests as Record<string, unknown>[];
+  const storedDocs: Record<string, unknown>[] = [];
+  let storedMessages: Record<string, unknown>[] = [
+    { id: "message-1", sender_id: "authority-1", recipient_id: "user_test", body: "Bitte um Rückmeldung zur Aufnahme des Tieres.", read_at: null, created_at: "2026-11-19T09:00:00Z" },
+  ];
+  let storedDuties: Record<string, unknown>[] = [
+    { id: "duty-test", case_code: "WARD-TEST", title: "Klimaprotokoll erfassen", category: "Klima", priority: "hoch", due_at: "2026-11-19T20:00:00Z", done: false },
+    { id: "duty-later", case_code: "WARD-TEST", title: "Vet-Telefonat · Statusupdate Kobra", category: "Medizin", priority: "hoch", due_at: "2026-11-21T14:00:00Z", done: false },
+  ];
   await page.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -50,7 +58,8 @@ async function setup(page: Page, role: string, fail = "", profileEnclosures: unk
       "content-type": "application/json",
     };
     if (request.method() === "HEAD") {
-      const count = (path === "sentinel_applications" && role === "admin") || (path === "ward_listings" && role === "sentinel") ? 1 : 0;
+      const count = (path === "sentinel_applications" && role === "admin") || (path === "ward_listings" && role === "sentinel") ? 1
+        : path === "messages" ? storedMessages.filter((row) => row.recipient_id === "user_test" && !row.read_at).length : 0;
       headers["content-range"] = count ? `0-${count - 1}/${count}` : "*/0";
     }
     if (path === fail || `${path}:${request.method()}` === fail) return route.fulfill({ status: fail.includes(":") ? 400 : 503, headers, body: JSON.stringify({ message: "Test outage" }) });
@@ -58,16 +67,41 @@ async function setup(page: Page, role: string, fail = "", profileEnclosures: unk
       storedAssignmentRequests = storedAssignmentRequests.filter((item) => item.id !== body?.p_id);
       return route.fulfill({ status: 200, headers, body: JSON.stringify(body?.p_accept ? "accepted" : "declined") });
     }
+    if (url.pathname.endsWith("/rpc/create_case_file")) return route.fulfill({status:200,headers,body:JSON.stringify("case-file-test")});
+    if (url.pathname.endsWith("/rpc/archive_document")) {
+      const input = (body ?? {}) as Record<string, unknown>;
+      const previous = input.p_supersedes_id ? storedDocs.find((row) => row.id === input.p_supersedes_id) : undefined;
+      const row = {
+        id: `doc-${storedDocs.length + 1}`, root_id: previous?.root_id ?? `root-${storedDocs.length + 1}`,
+        owner_id: "user_test", template_id: input.p_template_id, title: input.p_title,
+        scope: input.p_scope, status: input.p_status, version: previous ? Number(previous.version) + 1 : 1,
+        ward_id: input.p_ward_id ?? null, case_file_id: input.p_case_file_id ?? null,
+        animal_ids: input.p_animal_ids ?? [], reference: input.p_reference ?? null,
+        recipient: input.p_recipient ?? null, legal_basis: input.p_legal_basis ?? null,
+        data: input.p_data ?? {}, supersedes_id: input.p_supersedes_id ?? null,
+        created_at: new Date().toISOString(),
+      };
+      storedDocs.push(row);
+      return route.fulfill({ status: 200, headers, body: JSON.stringify(row.id) });
+    }
+    if (url.pathname.endsWith("/rpc/match_ward_interest")) {
+      return route.fulfill({ status: 200, headers, body: JSON.stringify(null) });
+    }
     if (url.pathname.includes("/storage/v1/object/sign/") && request.method() === "POST") return route.fulfill({ status: 200, headers, body: JSON.stringify(((body?.paths ?? []) as string[]).map((path) => ({ path, signedURL: `/object/sign/ward-images/${path}?token=test`, error: null }))) });
     if (url.pathname.includes("/storage/v1/object/") && request.method() === "POST") return route.fulfill({ status: 200, headers, body: JSON.stringify({ Key: url.pathname.split("/object/")[1] }) });
     if (url.pathname.includes("/storage/v1/object/") && request.method() === "GET") return route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=", "base64") });
     let data: unknown[] = ({
       ward_listings: [storedWard, ...extraWards],
+      document_archive: storedDocs,
+      case_files: [{id:"case-file-test",owner_id:"user_test",reference:"F-TEST",title:"Gemeinsame Sicherstellung",authority_name:"Amt Test",authority_reference:null,event_date:null,event_location:null,shared_origin:"Gemeinsamer Fundort",notes:null,created_at:"2026-11-19T12:00:00Z"}],
+      case_file_wards: [],
       authority_ward_assignment_requests: storedAssignmentRequests,
-      duties: [
-        { id: "duty-test", case_code: "WARD-TEST", title: "Klimaprotokoll erfassen", category: "Klima", priority: "hoch", due_at: "2026-11-19T20:00:00Z", done: false },
-        { id: "duty-later", case_code: "WARD-TEST", title: "Vet-Telefonat · Statusupdate Kobra", category: "Medizin", priority: "hoch", due_at: "2026-11-21T14:00:00Z", done: false },
+      messages: storedMessages,
+      list_message_contacts: [
+        { user_id: "authority-1", display_name: "Amt Test", role: "behoerde", region: "Berlin" },
+        { user_id: "other", display_name: "Sentinel Potsdam", role: "sentinel", region: "Brandenburg" },
       ],
+      duties: storedDuties,
       care_logs: [{
         id: "log-test-1", ward_id: ward.id, author_name: "Test Person", type: "Beobachtung",
         note: "Tier aktiv, Temperatur im Zielbereich.",
@@ -84,19 +118,37 @@ async function setup(page: Page, role: string, fail = "", profileEnclosures: unk
       ],
       sentinel_region_counts: [{ region: "Berlin", total: 1 }, { region: "Bayern", total: 1 }],
       identification_requests: [{ id: "request-1", common_name: "Unbekannte Agame", photos: [], description: "Bitte bestimmen", created_at: "2026-11-01T12:00:00Z", status: "open" }],
+      ward_interest: [
+        { id: "interest-incoming", ward_id: ward.id, applicant_id: "other", message: "Übernahme durch meine Pflegestelle möglich.", consultation_requested: true, status: "open", created_at: "2026-11-10T09:00:00Z", ward: { common_name: ward.common_name, case_code: ward.case_code } },
+        { id: "interest-mine", ward_id: "20000000-0000-0000-0000-000000000002", applicant_id: "user_test", message: "Ich kann das Chamäleon übernehmen.", consultation_requested: false, status: "open", created_at: "2026-11-11T09:00:00Z", ward: { common_name: "Test-Chamäleon", case_code: "WARD-REVIEW" } },
+      ],
     } as Record<string, unknown[]>)[path] ?? [];
     if (path === "ward_listings") {
       const ownerId = url.searchParams.get("owner_id")?.replace(/^eq\./, "");
       const shelterId = url.searchParams.get("shelter_id")?.replace(/^eq\./, "");
+      const statusIn = url.searchParams.get("status");
       if (ownerId) data = data.filter((row) => (row as { owner_id?: string }).owner_id === ownerId);
       if (shelterId) data = data.filter((row) => (row as { shelter_id?: string }).shelter_id === shelterId);
+      if (statusIn?.startsWith("in.")) { const allowed = statusIn.slice(3).replace(/[()"]/g, "").split(","); data = data.filter((row) => allowed.includes((row as { status?: string }).status ?? "")); }
+    }
+    if (path === "ward_interest") {
+      const applicantId = url.searchParams.get("applicant_id")?.replace(/^eq\./, "");
+      if (applicantId) data = data.filter((row) => (row as { applicant_id?: string }).applicant_id === applicantId);
     }
     if (path === "care_logs" && url.searchParams.has("ward_id")) {
       const wardId = url.searchParams.get("ward_id")?.replace(/^eq\./, "");
       data = data.filter((row) => (row as { ward_id?: string }).ward_id === wardId);
     }
     if (path === "sentinel_applications" && url.searchParams.get("status") === "eq.pending" && role !== "user") data = [{ ...app, status: "pending" }];
-    if (request.method() !== "GET" && request.method() !== "HEAD" && !url.pathname.includes("/rpc/")) data = [{ id: "saved", ...body }];
+    if (path === "messages" && request.method() === "POST") {
+      const row = { id: `message-${storedMessages.length + 1}`, read_at: null, created_at: new Date().toISOString(), ...body };
+      storedMessages = [...storedMessages, row];
+      data = [row];
+    } else if (path === "duties" && request.method() === "POST") {
+      const row = { id: `duty-${storedDuties.length + 1}`, done: false, created_at: new Date().toISOString(), ...body };
+      storedDuties = [row, ...storedDuties];
+      data = [row];
+    } else if (request.method() !== "GET" && request.method() !== "HEAD" && !url.pathname.includes("/rpc/")) data = [{ id: "saved", ...body }];
     if (path === "ward_listings" && ["POST", "PATCH"].includes(request.method())) { storedWard = { ...storedWard, ...body }; data = [storedWard]; }
     const singular = request.headers().accept?.includes("vnd.pgrst.object");
     return route.fulfill({ status: 200, headers, body: JSON.stringify(singular ? data[0] ?? null : data) });
@@ -135,7 +187,7 @@ for (const [role, path, title] of [
     if (role === "sentinel") {
       await page.goto("/workspace");
       await expect(page).toHaveURL("/workspace");
-      await expect(page.getByRole("heading", { name: "Heute im Blick", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Heute im Tierheim", level: 1 })).toBeVisible();
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.screenshot({ path: ".impeccable/review/desktop.png", fullPage: true });
       await page.setViewportSize({ width: 390, height: 844 });
@@ -524,28 +576,29 @@ test("native workspace connects daily work, inventory, animal record and care", 
   await page.route("**/rpc/append_care_log",async route => { const data = route.request().postDataJSON(); calls.push({path:"append_care_log",method:"POST",body:data}); await route.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify([{id:"new-log",created_at:new Date().toISOString(),type:data.p_type,note:data.p_note,rationale:data.p_rationale,metrics:data.p_metrics,author_name:"Test Person",hash:"test-hash"}])}); });
   await page.setViewportSize({width:1440,height:1000});
   await page.goto("/workspace");
-  await expect(page.getByRole("heading",{name:"Heute im Blick"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Heute im Tierheim"})).toBeVisible();
   await page.screenshot({path:".impeccable/review/native-today-desktop.png",fullPage:true});
-  await page.getByRole("link",{name:"Tierbestand",exact:true}).click();
-  await page.getByLabel("Tier suchen",{exact:true}).fill("Bartagame");
-  await expect(page.getByRole("status")).toContainText("1 von 4");
-  await page.getByRole("link",{name:"Test-Bartagame",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"Offene Hinweise",exact:true})).toBeVisible();
+  await page.getByRole("link",{name:"Tiere & Fälle",exact:true}).click();
+  await page.getByLabel("Arbeitsplatz durchsuchen",{exact:true}).fill("Bartagame");
+  await expect(page.locator(".wb-animal")).toHaveCount(1);
+  await page.locator(".wb-animal").click();
+  await expect(page.getByRole("heading",{name:/Offene Prüfungen/})).toBeVisible();
   await expect(page.getByText("Quarantänestatus dokumentieren",{exact:true})).toBeVisible();
   await page.screenshot({path:".impeccable/review/native-record-desktop.png",fullPage:true});
-  await page.getByRole("link",{name:"Versorgung erfassen",exact:true}).click();
+  const recordUrl = page.url();
   await page.getByRole("button",{name:"Fütterung",exact:true}).click();
   await page.getByLabel("Futterart").fill("Heuschrecken");
   await page.getByLabel("Menge (g)").fill("12");
   await page.getByLabel("Beobachtung / Notiz").fill("Futter angeboten und angenommen.");
   await page.getByLabel("Details & Begründung").fill("Futter Heuschrecken angenommen, letzte Fütterung vor drei Tagen.");
   await page.getByRole("button",{name:"Pflegeeintrag speichern"}).click();
+  expect(page.url()).toBe(recordUrl);
   await expect(page.getByLabel("Beobachtung / Notiz")).toHaveValue("");
   expect(calls.find(c=>c.path==="append_care_log")?.body).toMatchObject({p_ward_id:ward.id,p_type:"Fütterung",p_metrics:{feedItem:"Heuschrecken",feedAmountG:12}});
   await page.getByRole("button",{name:"Klima",exact:true}).click();
   await page.getByLabel("Temperatur (°C)").fill("28");
   page.once("dialog",dialog=>dialog.dismiss());
-  await page.getByRole("link",{name:"Tierbestand",exact:true}).click();
+  await page.getByRole("link",{name:"Tiere & Fälle",exact:true}).click();
   await expect(page.getByLabel("Temperatur (°C)")).toHaveValue("28");
   await page.screenshot({path:".impeccable/review/native-care-desktop.png",fullPage:true});
 });
@@ -578,12 +631,14 @@ test("native workspace report exports an explicitly unsent package",async ({page
   expect(json).toMatchObject({schema:"exoguard.authority-report/1.0",deliveryStatus:"not_sent",recipient:"Veterinäramt Teststadt",caseRecord:{id:"WARD-TEST"}});
 });
 
-for(const route of ["", "/wards", "/wards/20000000-0000-0000-0000-000000000001", "/care", "/housing", "/documents", "/documents?case=WARD-TEST", "/authority", "/shelters", "/account"]){
+for(const route of ["", "/wards", "/wards/20000000-0000-0000-0000-000000000001", "/care", "/housing", "/documents", "/documents?case=WARD-TEST", "/authority", "/contacts", "/shelters", "/account", "/placements"]){
   test(`native workspace responsive ${route || "home"}`,async({page})=>{
     await setup(page,"einrichtung","",[{id:"Q-1",type:"Quarantäne",sizeCm:"120 × 60 × 60",status:"frei"}],[],phaseWards);
     await page.setViewportSize({width:1440,height:1000});
     await page.goto(`/workspace${route}`);
-    await expect(page.locator("main h1")).toBeVisible();
+    await expect(page.locator("main h1:visible")).toBeVisible();
+    if(route.startsWith("/documents")) await expect(page.getByLabel("Dokumentvorlage",{exact:true})).toBeVisible();
+    await page.evaluate(()=>document.fonts.ready);
     const slug=route.replace(/[^a-z0-9]+/gi,"-") || "home";
     await page.screenshot({path:`.impeccable/review/native${slug}-desktop.png`,fullPage:true});
     for(const width of [768,390]){
@@ -615,10 +670,262 @@ test("native workspace intake persists a complete animal and opens its record",a
 test("native workspace retry and unauthorized roles preserve honest states",async({page})=>{
   await setup(page,"einrichtung","duties");
   await page.goto("/workspace");
-  await expect(page.getByText("Arbeitsbereich nicht verfügbar",{exact:true})).toBeVisible();
+  await expect(page.getByText("Arbeitsplatz nicht verfügbar",{exact:true})).toBeVisible({timeout:15000});
   await expect(page.getByRole("button",{name:/erneut|versuchen/i})).toBeVisible();
   await page.addInitScript(()=>localStorage.setItem("test-role","user"));
   await page.reload();
   await expect(page.getByRole("heading",{name:"Dein Zugang"})).toBeVisible();
   await expect(page.getByRole("link",{name:"Unterbringung",exact:true})).toHaveCount(0);
+});
+
+test("sentinel browses the adoption place, expresses and withdraws interest",async({page})=>{
+  const calls=await setup(page,"sentinel","",[],[],phaseWards);
+  await page.goto("/workspace/placements");
+  await expect(page.getByRole("heading",{name:"Vermittlung & Adoption",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Tiere zur Übernahme",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Test-Bartagame",exact:true}).first()).toBeVisible();
+  await expect(page.getByText("Deine Bekundung: Offen",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Interesse bekunden",exact:true}).click();
+  await page.getByLabel("Nachricht an die Einrichtung",{exact:false}).fill("Terrarium vorhanden, Erfahrung mit Agamen.");
+  await page.getByRole("button",{name:"Bekundung senden",exact:true}).click();
+  await expect.poll(()=>calls.some(c=>c.path==="ward_interest"&&c.method==="POST")).toBeTruthy();
+  expect(calls.find(c=>c.path==="ward_interest"&&c.method==="POST")?.body).toMatchObject({ward_id:ward.id,applicant_id:"user_test"});
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Zurückziehen",exact:true}).click();
+  await expect.poll(()=>calls.some(c=>c.path==="ward_interest"&&c.method==="PATCH")).toBeTruthy();
+  expect(calls.find(c=>c.path==="ward_interest"&&c.method==="PATCH")?.body).toMatchObject({status:"withdrawn"});
+});
+
+test("shelter confirms an incoming interest and tracks animals in external care",async({page})=>{
+  const calls=await setup(page,"einrichtung","",[],[],[transferredWard]);
+  await page.goto("/workspace/placements");
+  await expect(page.getByRole("heading",{name:"Eingehende Bekundungen",exact:true})).toBeVisible();
+  await expect(page.getByText("Sentinel Potsdam",{exact:false}).first()).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Tiere in externer Pflege",exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:/Test-zugeordnetes Tier/})).toBeVisible();
+  page.once("dialog",dialog=>dialog.accept());
+  await page.locator("article").filter({hasText:"Sentinel Potsdam"}).getByRole("button",{name:"Zuweisen",exact:true}).click();
+  await expect.poll(()=>calls.some(c=>c.path==="match_ward_interest")).toBeTruthy();
+});
+
+test("shelter assigns an animal directly to a sentinel from its record",async({page})=>{
+  const calls=await setup(page,"einrichtung");
+  await page.goto(`/workspace/wards/${ward.id}`);
+  await page.locator("summary").filter({hasText:"Vermittlung, Bekundungen"}).click();
+  await expect(page.getByRole("heading",{name:"Vermittlung & Pflegestelle",exact:true})).toBeVisible();
+  await expect(page.getByText("Im eigenen Bestand",{exact:true})).toBeVisible();
+  await page.getByLabel("Sentinel zuweisen (optional)",{exact:true}).selectOption("other");
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Tier zuweisen",exact:true}).click();
+  await expect.poll(()=>calls.some(c=>c.path==="ward_listings"&&c.method==="PATCH"&&(c.body as {owner_id?:string}).owner_id==="other")).toBeTruthy();
+});
+
+test("regular applicant reaches the adoption gate instead of animal data",async({page})=>{
+  await setup(page,"user");
+  await page.goto("/workspace/placements");
+  await expect(page.getByRole("heading",{name:"Freigegebener Zugang erforderlich",exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Als Pflegestelle bewerben",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Tiere zur Übernahme"})).toHaveCount(0);
+});
+
+test("integrated workspace keeps edits, tasks and document drafts in the animal context",async({page})=>{
+  const calls=await setup(page,"einrichtung","",[],[],phaseWards);
+  await page.goto("/workspace/wards");
+  await page.getByRole("button",{name:"Tierdaten bearbeiten",exact:true}).click();
+  await page.getByLabel("Bezeichnung",{exact:false}).fill("Bartagame aktualisiert");
+  await page.getByRole("button",{name:"Änderungen speichern",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Bartagame aktualisiert",exact:true})).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/workspace/wards");
+  expect(calls.some(c=>c.path==="ward_listings"&&c.method==="PATCH")).toBeTruthy();
+  const tasks=page.getByRole("region",{name:"Aufgaben für dieses Tier"});
+  await tasks.getByRole("button",{name:"Aufgabe",exact:true}).click();
+  await expect(tasks.getByLabel("Tier",{exact:true})).toHaveValue("WARD-TEST");
+  await tasks.getByLabel("Aufgabe *",{exact:true}).fill("Befund nachfordern");
+  await tasks.getByRole("combobox",{name:/Kategorie/}).selectOption("Medizin");
+  await tasks.getByLabel("Tier",{exact:true}).selectOption("WARD-REVIEW");
+  await tasks.getByRole("button",{name:"Aufgabe",exact:true}).click();
+  await tasks.getByRole("button",{name:"Aufgabe",exact:true}).click();
+  await expect(tasks.getByLabel("Tier",{exact:true})).toHaveValue("WARD-REVIEW");
+  await expect(tasks.getByRole("combobox",{name:/Kategorie/})).toHaveValue("Medizin");
+  page.once("dialog",d=>d.dismiss());
+  await page.locator(".wb-animal").filter({hasText:"Test-Chamäleon"}).click();
+  await expect(tasks.getByLabel("Aufgabe *",{exact:true})).toHaveValue("Befund nachfordern");
+  await tasks.getByLabel("Aufgabe *",{exact:true}).fill("");
+  await page.getByRole("button",{name:"Dokument erstellen",exact:true}).click();
+  await page.getByLabel("Dokumentvorlage",{exact:true}).selectOption("report");
+  await page.getByLabel("Empfangende Behörde",{exact:false}).fill("Amt Test");
+  await page.getByLabel("Dokumentvorlage",{exact:true}).selectOption("intake");
+  await page.getByLabel("Dokumentvorlage",{exact:true}).selectOption("report");
+  await expect(page.getByLabel("Empfangende Behörde",{exact:false})).toHaveValue("Amt Test");
+  await page.locator("#wb-documents > summary").click();
+  page.once("dialog",d=>d.dismiss());
+  await page.locator(".wb-animal").filter({hasText:"Test-Chamäleon"}).click();
+  await expect(page.getByRole("heading",{name:"Bartagame aktualisiert",exact:true})).toBeVisible();
+});
+
+test("integrated workspace captures light and tablet views after forms settle",async({page})=>{
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await setup(page,"einrichtung","",[],[],phaseWards);
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto("/workspace/documents?template=report");
+  await expect(page.getByLabel("Empfangende Behörde",{exact:false})).toBeVisible();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:".impeccable/review/workbench-report-desktop.png",fullPage:true});
+  await page.getByRole("button",{name:"Switch to light mode"}).click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await page.screenshot({path:".impeccable/review/workbench-light-desktop.png",fullPage:true});
+  await page.setViewportSize({width:768,height:1000});
+  await page.screenshot({path:".impeccable/review/workbench-tablet.png",fullPage:true});
+});
+
+
+test("multi-animal case file creates an atomic shared case and keeps individual animal records",async({page})=>{
+  const calls=await setup(page,"einrichtung","",[],[],phaseWards);
+  await page.goto("/workspace/wards");
+  await page.getByRole("button",{name:"Fallakte erstellen"}).click();
+  await page.getByLabel("Fallnummer *").fill("F-2026-17");
+  await page.getByLabel("Vorgang *").fill("Gemeinsame Sicherstellung");
+  await page.getByLabel("Behörde",{exact:true}).fill("Veterinäramt Berlin");
+  await page.getByRole("group",{name:"Tiere diesem Vorgang zuordnen"}).getByLabel("Test-Bartagame").check();
+  await page.getByRole("group",{name:"Tiere diesem Vorgang zuordnen"}).getByLabel("Test-Chamäleon").check();
+  await page.getByRole("button",{name:"Fallakte anlegen"}).click();
+  await expect.poll(()=>calls.some(c=>c.path==="create_case_file")).toBeTruthy();
+  expect(calls.find(c=>c.path==="create_case_file")?.body).toMatchObject({p_reference:"F-2026-17",p_ward_ids:[ward.id,phaseWards[0].id]});
+  await expect(page.getByRole("article").filter({hasText:"Gemeinsame Sicherstellung"}).getByText("2 Tiere")).toBeVisible();
+});
+
+test("origin data draft pulls animal species and CITES into an explicitly unverified package",async({page})=>{
+  await setup(page,"einrichtung");await page.goto("/workspace/documents");
+  await page.getByRole("button",{name:"Entwurf vorbereiten"}).click();
+  await page.getByLabel("Herkunftsstelle / Vorhalter").fill("Vorhalter Test");
+  const {json}=await downloadedJson(page,()=>page.getByRole("button",{name:"PDF + Daten herunterladen"}).click());
+  expect(json).toMatchObject({schema:"exoguard.origin-record/1.0",status:"draft",caseCode:"WARD-TEST",species:"Pogona vitticeps",citesListing:"II",sourceName:"Vorhalter Test",evidenceVerified:false});
+});
+
+test("document assessment separates provenance preparation from legal checks",async({page})=>{
+  await setup(page,"einrichtung");
+  await page.goto("/workspace/documents");
+  const assessment=page.getByRole("region",{name:"Automatische Dokumentprüfung"});
+  await expect(assessment.getByText("CITES I–III ist kein EU-Anhang A–D.",{exact:false})).toBeVisible();
+  await expect(assessment.getByRole("button",{name:/Artenschutzrechtliche Bestandsanzeige/})).toContainText("Prüfen");
+  await assessment.getByRole("button",{name:/Herkunftsnachweis \/ Legalitätsnachweis/}).click();
+  await expect(page.locator("#doc-catalog-editor").getByRole("heading",{name:"Herkunftsnachweis / Legalitätsnachweis"})).toBeVisible();
+  await expect(assessment.getByText("EU-Anhang und nationalen Schutzstatus prüfen",{exact:false}).first()).toBeVisible();
+});
+
+test("document catalog archives revisions and derives registers from visible stock",async ({page})=>{
+  await setup(page,"einrichtung");await page.goto("/workspace/documents");
+  await expect(page.getByRole("heading",{name:"Tierstammblatt / Tierakte"})).toBeVisible();
+  await page.getByLabel("Art der Kennzeichnung").selectOption("Transponder (ISO 11784/85)");
+  await page.getByLabel("Kennzeichen / Transponder-Nr. / Ring-Nr.").fill("TR-123");
+  await page.getByRole("button",{name:"Im Archiv speichern"}).click();
+  await expect(page.getByText("Version im Archiv gespeichert.")).toBeVisible();
+  await expect(page.getByText("Version 1",{exact:false})).toBeVisible();
+  const {json:archived}=await downloadedJson(page,()=>page.getByRole("button",{name:"Archiv-PDF"}).click());
+  expect(archived).toMatchObject({templateId:"tier-stammblatt",values:{markerId:"TR-123"}});
+  await page.getByRole("button",{name:"Neue Version"}).click();
+  await page.getByLabel("Zusätzliche Angaben").first().fill("Korrektur nach Prüfung");
+  await page.getByRole("button",{name:"Neue Version speichern"}).click();
+  await expect(page.getByRole("button",{name:"2 Versionen"})).toBeVisible();
+  const {json}=await downloadedJson(page,()=>page.getByRole("button",{name:"PDF + Daten erstellen"}).click());
+  expect(json).toMatchObject({schema:"exoguard.document/1.0",templateId:"tier-stammblatt",values:{markerId:"TR-123"}});
+  const {json:register}=await downloadedJson(page,()=>page.getByRole("article").filter({hasText:"Aufnahme- und Auslieferungsbuch"}).getByRole("button",{name:"Register erstellen"}).click());
+  expect(register).toMatchObject({schema:"exoguard.document/1.0",templateId:"register-artenschutzbuch"});
+  expect(register.animals[0]).toMatchObject({caseCode:"WARD-TEST",species:"Pogona vitticeps"});
+});
+
+test("case-file documents include every member and the shared case facts",async ({page})=>{
+  await setup(page,"einrichtung","",[],[],phaseWards);
+  await page.goto("/workspace/wards");
+  await page.getByRole("button",{name:"Fallakte erstellen"}).click();
+  await page.getByLabel("Fallnummer *").fill("F-DOCS");
+  await page.getByLabel("Vorgang *").fill("Gemeinsame Sicherstellung");
+  await page.getByRole("group",{name:"Tiere diesem Vorgang zuordnen"}).getByLabel("Test-Bartagame").check();
+  await page.getByRole("group",{name:"Tiere diesem Vorgang zuordnen"}).getByLabel("Test-Chamäleon").check();
+  await page.getByRole("button",{name:"Fallakte anlegen"}).click();
+  const article=page.getByRole("article").filter({hasText:"Gemeinsame Sicherstellung"}).filter({hasText:"2 Tiere"});
+  await article.getByText("Dokumente für diesen Vorgang").click();
+  await expect(article.getByText("2 Tier(e) im Dokument")).toBeVisible();
+  const {json}=await downloadedJson(page,()=>article.getByRole("button",{name:"PDF + Daten erstellen"}).click());
+  expect(json).toMatchObject({schema:"exoguard.document/1.0",templateId:"tier-stammblatt",caseFile:{title:"Gemeinsame Sicherstellung"}});
+  expect(json.animals).toHaveLength(2);
+});
+
+test("sidebar board replaces the global KPI strip and links messages, tasks and dates",async({page})=>{
+  await setup(page,"sentinel","",[],[],phaseWards);
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("/workspace");
+  const board=page.getByRole("region",{name:"Meldungen und Termine"});
+  await expect(board).toBeVisible();
+  await expect(page.locator(".wb-operating-line")).toHaveCount(0);
+  await expect(page.getByText("Tiere im Zugriff")).toHaveCount(0);
+  await expect(page.getByRole("navigation",{name:"Arbeitsbereiche"}).getByRole("link",{name:"Nachrichten"})).toBeVisible();
+  await expect(board.getByRole("link",{name:/Nachrichten/})).toContainText("1");
+  await expect(board.getByRole("link",{name:/Aufgaben offen/})).toContainText("2");
+  await expect(board.getByLabel(/Kalender/)).toBeVisible();
+});
+
+test("calendar colors open tasks and appointments and previews their details",async({page})=>{
+  await page.clock.install({time:new Date("2026-11-20T10:00:00+01:00")});
+  await setup(page,"einrichtung");
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("/workspace");
+  const tasks=page.getByRole("region",{name:"Aufgabenliste"});
+  const calendar=page.getByLabel(/Kalender November 2026/);
+  const create=async(kind:"Aufgabe"|"Termin",title:string,date:string,priority:string)=>{
+    await tasks.getByRole("button",{name:kind,exact:true}).click();
+    await tasks.getByLabel(`${kind} *`,{exact:true}).fill(title);
+    await tasks.getByLabel(kind==="Termin"?"Termin am *":"Fällig am *",{exact:true}).fill(date);
+    await tasks.getByRole("combobox",{name:/Priorität/}).selectOption(priority);
+    await tasks.getByRole("button",{name:`${kind} speichern`}).click();
+  };
+  await create("Aufgabe","Fütterung vorbereiten","2026-11-22T11:00","normal");
+  await create("Termin","Tierarztbesuch","2026-11-23T15:30","hoch");
+  await create("Aufgabe","Sicherung kontrollieren","2026-11-24T09:00","kritisch");
+  const green=calendar.getByRole("button",{name:/22. November/});
+  const yellow=calendar.getByRole("button",{name:/23. November/});
+  const red=calendar.getByRole("button",{name:/24. November/});
+  await expect(green).toHaveClass(/is-normal/);
+  await expect(yellow).toHaveClass(/is-high/);
+  await expect(red).toHaveClass(/is-critical/);
+  await yellow.hover();
+  const preview=page.getByRole("tooltip");
+  await expect(preview).toHaveCount(0);
+  await page.clock.runFor(900);
+  await expect(preview).toHaveCount(0);
+  await page.clock.runFor(700);
+  await expect(preview).toContainText("Tierarztbesuch");
+  await expect(preview).toContainText("Termin · 15:30");
+  const connected=await page.evaluate(()=>{
+    const calendar=document.querySelector(".workspace-mini")!.getBoundingClientRect();
+    const box=document.querySelector(".workspace-calendar-preview")!.getBoundingClientRect();
+    const path=document.querySelector(".workspace-calendar-leader path")!.getAttribute("d")!;
+    const coords=path.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+    return {calendarRight:calendar.right,boxLeft:box.left,boxTop:box.top,boxBottom:box.bottom,lineEndX:coords[2],lineEndY:coords[3]};
+  });
+  expect(connected.boxLeft-connected.calendarRight).toBeGreaterThanOrEqual(0);
+  expect(connected.boxLeft-connected.calendarRight).toBeLessThan(25);
+  expect(Math.abs(connected.lineEndX-connected.boxLeft)).toBeLessThan(2);
+  expect(connected.lineEndY).toBeGreaterThanOrEqual(connected.boxTop);
+  expect(connected.lineEndY).toBeLessThanOrEqual(connected.boxBottom);
+  await green.focus();
+  await expect(preview).toContainText("Fütterung vorbereiten");
+  await calendar.getByRole("button",{name:/25. November/}).hover();
+  await expect(preview).toHaveCount(0);
+  await page.clock.runFor(1500);
+  await expect(preview).toContainText("Keine Aufgaben und Termine");
+});
+
+test("approved sentinels read and answer internal messages",async({page})=>{
+  const calls=await setup(page,"sentinel");
+  await page.goto("/workspace/messages");
+  await expect(page.getByRole("heading",{name:"Nachrichten",level:1})).toBeVisible();
+  await page.getByRole("button",{name:/Amt Test/}).click();
+  const thread=page.getByRole("region",{name:"Nachrichtenverlauf"});
+  await expect(thread.getByText("Bitte um Rückmeldung zur Aufnahme des Tieres.")).toBeVisible();
+  await expect.poll(()=>calls.some(cell=>cell.path==="messages"&&cell.method==="PATCH")).toBeTruthy();
+  await page.getByLabel("Nachricht",{exact:true}).fill("Rückmeldung ist unterwegs.");
+  await page.getByRole("button",{name:"Nachricht senden"}).click();
+  await expect(thread.getByText("Rückmeldung ist unterwegs.")).toBeVisible();
+  await expect.poll(()=>calls.find(cell=>cell.path==="messages"&&cell.method==="POST")?.body).toMatchObject({sender_id:"user_test",recipient_id:"authority-1",body:"Rückmeldung ist unterwegs."});
 });

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useBlocker, useLocation } from "react-router-dom";
 import {
   ArrowLeft, Building2, ClipboardList, FileText, LayoutDashboard,
-  Menu, PawPrint, ShieldCheck, Users,
+  Menu, MessageSquare, PawPrint, ShieldCheck, Users,
 } from "lucide-react";
 import { useAuth } from "@/hooks/auth-context";
 import type { AppRole } from "@/hooks/auth-context";
@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AccentThemeMenu } from "@/components/AccentThemeMenu";
 import { WorkspaceLink } from "./WorkspaceLink";
+import { WorkspaceSidebarBoard } from "./WorkspaceSidebarBoard";
 import { WorkspaceNavigationGuardContext } from "./navigation-guard";
 
 const roleLabel: Record<AppRole, string> = {
@@ -25,12 +26,14 @@ const roleLabel: Record<AppRole, string> = {
 
 const navIcon = (href: string) => {
   if (href === "/workspace") return LayoutDashboard;
+  if (href.includes("placements")) return PawPrint;
   if (href.includes("ward")) return PawPrint;
   if (href.includes("shelter") || href.includes("housing")) return Building2;
   if (href.includes("documents")) return FileText;
+  if (href.includes("messages")) return MessageSquare;
   if (href.includes("authority")) return ShieldCheck;
   if (href.includes("care")) return PawPrint;
-  if (href.includes("sentinel")) return Users;
+  if (href.includes("sentinel") || href.includes("contacts")) return Users;
   if (href.includes("admin")) return ShieldCheck;
   if (href.includes("account")) return FileText;
   return ClipboardList;
@@ -49,31 +52,26 @@ export const WorkspaceShell = () => {
   const navigationGuard = useMemo(() => ({ register: registerGuard, canNavigate }), [registerGuard, canNavigate]);
   const blocker = useBlocker(() => !canNavigate());
   const links = useMemo(() => {
-    if (auth.role === "user") return [{ href: "/workspace", label: "Mein Zugang" }, { href: "/workspace/access", label: "Antragsstatus" }, { href: "/workspace/sentinel/apply", label: "Sentinel-Antrag" }, { href: "/workspace/shelters", label: "Einrichtung anmelden" }, { href: "/workspace/account", label: "Konto" }];
+    if (auth.role === "user") return [{ href: "/workspace", label: "Mein Zugang" }, { href: "/workspace/access", label: "Antragsstatus" }, { href: "/workspace/placements", label: "Vermittlung & Adoption" }, { href: "/workspace/sentinel/apply", label: "Sentinel-Antrag" }, { href: "/workspace/shelters", label: "Einrichtung anmelden" }, { href: "/workspace/account", label: "Konto" }];
     return [
-      { href: "/workspace", label: "Heute im Blick" },
-      { href: "/workspace/wards", label: "Tierbestand" },
-      { href: "/workspace/care", label: "Versorgung" },
-      { href: "/workspace/housing", label: "Unterbringung" },
-      { href: "/workspace/documents", label: "Dokumente & Nachweise" },
-      { href: "/workspace/authority", label: "Behördenvorgänge" },
-      { href: "/workspace/shelters", label: "Einrichtungen" },
-      ...(auth.canBrowseSentinels ? [{ href: "/workspace/sentinels", label: "Pflegenetzwerk" }] : []),
-      ...(auth.isSentinel ? [{ href: "/workspace/sentinel/network", label: "Meine Verbindungen" }] : []),
-      ...(auth.isAdmin ? [{ href: "/workspace/admin", label: "Administration" }] : []),
-      ...(auth.isBehoerde ? [{ href: "/workspace/behoerde/verwaltung", label: "Behördenverwaltung" }] : []),
-      { href: "/workspace/account", label: "Konto & Einstellungen" },
+      { href: "/workspace", label: "Heute" },
+      { href: "/workspace/wards", label: "Tiere & Fälle" },
+      { href: "/workspace/care", label: "Pflege & Medizin" },
+      { href: "/workspace/housing", label: "Plätze & Stationen" },
+      { href: "/workspace/contacts", label: "Kontakte & Organisation" },
+      ...(auth.isAdmin || auth.isBehoerde || auth.isSentinel ? [{ href: "/workspace/messages", label: "Nachrichten" }] : []),
+      { href: auth.isBehoerde ? "/workspace/authority" : "/workspace/documents", label: auth.isBehoerde ? "Behördenvorgänge" : "Verwaltung & Berichte" },
     ];
-  }, [auth.role, auth.canBrowseSentinels, auth.isSentinel, auth.isAdmin, auth.isBehoerde]);
+  }, [auth.role, auth.isBehoerde, auth.isAdmin, auth.isSentinel]);
 
   const oldHome = roleHome(auth.role);
-  const activePath = location.pathname === "/workspace/behoerde/network"
-    ? "/workspace/sentinels"
-    : location.pathname;
+  const activePath = location.pathname.startsWith("/workspace/placements") || location.pathname === "/workspace/identification" ? "/workspace/wards"
+    : ["/workspace/sentinels", "/workspace/shelters", "/workspace/behoerde/network"].includes(location.pathname) ? "/workspace/contacts"
+    : location.pathname === "/workspace/account" ? "/workspace/documents" : location.pathname;
   const activeHref = links
     .filter((item) => item.href === activePath || (item.href !== "/workspace" && activePath.startsWith(`${item.href}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
-  const nativeDesk = /^\/workspace(?:\/(?:dashboard|care|housing|documents|authority|identification|account|admin|shelters|sentinels|wards(?:\/(?!advanced)[^/]+)?))?$/.test(location.pathname) || location.pathname === "/workspace/behoerde";
+  const nativeDesk = /^\/workspace(?:\/(?:dashboard|contacts|care|housing|documents|placements|authority|identification|account|admin|messages|shelters|sentinels|wards(?:\/(?!advanced)[^/]+)?))?$/.test(location.pathname) || location.pathname === "/workspace/behoerde";
   const childMainTarget = nativeDesk || location.pathname === "/workspace/behoerde/vorgang";
   useEffect(() => {
     if (blocker.state === "blocked") blocker.reset();
@@ -101,6 +99,9 @@ export const WorkspaceShell = () => {
           </WorkspaceLink>
         );
       })}
+      <WorkspaceLink to="/workspace/account" className="workspace-nav-link mt-5">Konto & Einstellungen</WorkspaceLink>
+      {auth.isAdmin && <WorkspaceLink to="/workspace/admin" className="workspace-nav-link">Administration</WorkspaceLink>}
+      {auth.isBehoerde && <WorkspaceLink to="/workspace/behoerde/verwaltung" className="workspace-nav-link">Behördenverwaltung</WorkspaceLink>}
       <Link to={oldHome} className="workspace-nav-link workspace-old-link">
         <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>Bisherige Oberfläche</span>
@@ -116,7 +117,7 @@ export const WorkspaceShell = () => {
         .workspace-topbar{position:sticky;top:0;z-index:40;display:flex;min-height:64px;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--ws-border);background:hsl(var(--background));padding:0 24px;}
         .workspace-topbar-right{display:flex;align-items:center;gap:10px;}
         .workspace-layout{display:grid;grid-template-columns:232px minmax(0,1fr);align-items:start;}
-        .workspace-sidebar{position:sticky;top:64px;height:calc(100dvh - 64px);overflow-y:auto;border-right:1px solid var(--ws-border);padding:22px 12px;}
+        .workspace-sidebar{position:sticky;top:64px;display:flex;height:calc(100dvh - 64px);flex-direction:column;overflow-y:auto;border-right:1px solid var(--ws-border);padding:22px 12px;}
         .workspace-nav{display:grid;gap:4px;}
         .workspace-nav-link{display:flex;min-height:42px;align-items:center;gap:11px;border:1px solid transparent;padding:9px 11px;color:hsl(var(--muted-foreground));font-size:13px;transition:background-color 160ms ease,color 160ms ease,border-color 160ms ease;}
         .workspace-nav-link:hover{background:hsl(var(--muted));color:hsl(var(--foreground));}
@@ -132,6 +133,37 @@ export const WorkspaceShell = () => {
         .workspace-view-switcher.is-mobile .workspace-view-link{flex:1;justify-content:center;}
         .workspace-old-link{margin-top:20px;border-top:1px solid var(--ws-border);padding-top:17px;}
         .workspace-sidebar .workspace-old-link{display:none;}
+        .workspace-board{margin-top:auto;padding-top:18px;border-top:1px solid var(--ws-border);}
+        .workspace-board-title{margin:0 0 7px;padding:0 9px;font:10px 'Geist Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:hsl(var(--muted-foreground));}
+        .workspace-board-list{display:grid;gap:2px;}
+        .workspace-board-link{display:flex;min-height:32px;align-items:center;gap:8px;padding:6px 9px;color:hsl(var(--muted-foreground));font-size:12px;}
+        .workspace-board-link:hover{background:hsl(var(--muted));color:hsl(var(--foreground));}
+        .workspace-board-link:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:1px;}
+        .workspace-board-link svg{width:14px;height:14px;flex-shrink:0;}
+        .workspace-board-link strong{margin-left:auto;color:hsl(var(--foreground));font-size:11px;font-variant-numeric:tabular-nums;}
+        .workspace-board-link strong.is-alert,.workspace-mini-head .is-alert{color:hsl(var(--destructive));}
+        .workspace-mini{margin-top:13px;border:1px solid var(--ws-border);padding:10px 9px;}
+        .workspace-mini-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font:9px 'Geist Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:hsl(var(--muted-foreground));}
+        .workspace-mini-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-top:8px;}
+        .workspace-mini-weekday{text-align:center;font:9px 'Geist Mono',monospace;color:hsl(var(--muted-foreground));}
+        .workspace-mini-day{position:relative;display:grid;width:100%;min-height:23px;place-items:center;border:0;font-size:10px;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color 140ms ease,box-shadow 140ms ease;}
+        .workspace-mini-day.is-clear:hover,.workspace-mini-day.is-clear[aria-expanded="true"]{background:hsl(var(--secondary));}
+        .workspace-mini-day.has-due{cursor:pointer;color:hsl(var(--foreground));font-weight:600;transition:filter 140ms ease,box-shadow 140ms ease;}
+        .workspace-mini-day.has-due.is-normal{background:color-mix(in srgb,hsl(var(--success)) 18%,hsl(var(--card)));}
+        .workspace-mini-day.has-due.is-high{background:color-mix(in srgb,hsl(var(--warning)) 22%,hsl(var(--card)));}
+        .workspace-mini-day.has-due.is-critical{background:color-mix(in srgb,hsl(var(--destructive)) 18%,hsl(var(--card)));}
+        .workspace-mini-day.has-due:hover,.workspace-mini-day.has-due[aria-expanded="true"]{box-shadow:inset 0 0 0 1px hsl(var(--foreground) / .55);filter:saturate(1.2);}
+        .workspace-mini-day.is-today{box-shadow:inset 0 0 0 1px hsl(var(--foreground));color:hsl(var(--foreground));font-weight:700;}
+        .workspace-mini-day:focus-visible{z-index:2;outline:2px solid hsl(var(--ring));outline-offset:2px;}
+        .workspace-calendar-preview{position:fixed;z-index:80;width:282px;max-width:calc(100vw - 24px);max-height:min(280px,calc(100dvh - 80px));overflow:auto;border:1px solid hsl(var(--border));background:hsl(var(--card));color:hsl(var(--foreground));box-shadow:0 8px 24px hsl(var(--foreground) / .13);padding:12px 14px;animation:workspace-calendar-open 160ms cubic-bezier(.16,1,.3,1) both;}
+        .workspace-calendar-leader{position:fixed;inset:0;z-index:79;width:100vw;height:100dvh;pointer-events:none;overflow:visible;}.workspace-calendar-leader path{fill:none;stroke:hsl(var(--foreground) / .7);stroke-width:1.5;vector-effect:non-scaling-stroke;}
+        .workspace-calendar-preview-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding-bottom:9px;border-bottom:1px solid hsl(var(--border));}
+        .workspace-calendar-preview-head strong{font-size:12px;font-weight:600;}.workspace-calendar-preview-head span{font-size:10px;color:hsl(var(--muted-foreground));white-space:nowrap;}
+        .workspace-calendar-preview ul{display:grid;gap:0;}.workspace-calendar-preview li{display:grid;grid-template-columns:6px minmax(0,1fr);gap:9px;padding:9px 0;border-bottom:1px solid hsl(var(--border));}.workspace-calendar-preview li:last-child{border-bottom:0;}
+        .workspace-calendar-preview li strong{display:block;font-size:11px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;}.workspace-calendar-preview li small{display:block;margin-top:3px;color:hsl(var(--muted-foreground));font-size:10px;line-height:1.4;}
+        .workspace-calendar-preview p{font-size:10px;color:hsl(var(--muted-foreground));padding-top:7px;}.workspace-calendar-priority{height:100%;min-height:23px;}.workspace-calendar-priority.is-normal{background:hsl(var(--success));}.workspace-calendar-priority.is-high{background:hsl(var(--warning));}.workspace-calendar-priority.is-critical{background:hsl(var(--destructive));}
+        .workspace-calendar-preview .workspace-calendar-empty{padding:15px 0 4px;color:hsl(var(--muted-foreground));font-size:11px;}
+        @keyframes workspace-calendar-open{from{opacity:.55;transform:translateX(-5px);}to{opacity:1;transform:translateX(0);}}
         .workspace-content{min-width:0;padding:30px clamp(18px,2.6vw,38px) 44px;}
         .workspace-content>div.min-h-screen{min-height:0!important;background:transparent!important;}
         .workspace-content main{min-width:0;}
@@ -180,7 +212,7 @@ export const WorkspaceShell = () => {
         @media(max-width:1199px){.workspace-phase-board{grid-template-columns:repeat(2,minmax(0,1fr));}}
         @media(max-width:1023px){.workspace-layout{grid-template-columns:minmax(0,1fr);}.workspace-sidebar{display:none;}.workspace-mobile-trigger{display:inline-flex;}.workspace-view-switcher:not(.is-mobile){display:none;}.workspace-content{padding:22px 20px 36px;}.workspace-home-grid{grid-template-columns:minmax(0,1fr) 240px;gap:20px;}}
         @media(max-width:700px){.workspace-topbar{min-height:58px;padding:0 12px;gap:8px;}.workspace-topbar-right{gap:4px;}.workspace-desktop-only{display:none!important;}.workspace-layout{display:block;}.workspace-content{padding:22px 16px 32px;}.workspace-home-grid{grid-template-columns:minmax(0,1fr);gap:20px;}.workspace-context{grid-row:2;padding-top:0;}.workspace-home h1{font-size:26px;}.workspace-next{align-items:flex-start;flex-direction:column;padding:17px;}.workspace-work-row{grid-template-columns:20px minmax(0,1fr) 16px;min-height:72px;padding:12px;}.workspace-work-row .workspace-row-arrow{grid-column:3;grid-row:1 / span 2;}.workspace-phase-board{grid-template-columns:minmax(0,1fr);}.workspace-phase-column{min-height:0;}.workspace-content main.container{padding-top:1.5rem;padding-bottom:2rem;}}
-        @media(prefers-reduced-motion:reduce){.workspace-nav-link{transition:none;}}
+        @media(prefers-reduced-motion:reduce){.workspace-nav-link,.workspace-mini-day{transition:none;}.workspace-calendar-preview{animation:none;}}
       `}</style>
       <header className="workspace-topbar">
         <div className="flex min-w-0 items-center gap-3">
@@ -224,6 +256,7 @@ export const WorkspaceShell = () => {
         <aside className="workspace-sidebar">
           <p className="mb-4 px-3 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Arbeitsbereiche</p>
           {navigation}
+          <WorkspaceSidebarBoard />
         </aside>
         <div id={childMainTarget ? undefined : "main"} tabIndex={childMainTarget ? undefined : -1} className="workspace-content">
           {nativeDesk ? <main id="main" tabIndex={-1}><Outlet /></main> : <Outlet />}
