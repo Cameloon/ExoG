@@ -891,9 +891,9 @@ test("calendar colors open tasks and appointments and previews their details",as
   await yellow.hover();
   const preview=page.getByRole("tooltip");
   await expect(preview).toHaveCount(0);
-  await page.clock.runFor(900);
+  await page.clock.runFor(300);
   await expect(preview).toHaveCount(0);
-  await page.clock.runFor(700);
+  await page.clock.runFor(200);
   await expect(preview).toContainText("Tierarztbesuch");
   await expect(preview).toContainText("Termin · 15:30");
   const connected=await page.evaluate(()=>{

@@ -8,7 +8,7 @@ import type { Duty, DutyPriority } from "@/lib/dashboard-data";
 import type { WorkspaceData } from "./useWorkspaceData";
 import { useWorkspaceDraft } from "./useWorkspaceDraft";
 
-export function WorkbenchTasks({ data, caseCode, onSelect }: { data: WorkspaceData; caseCode?: string; onSelect?: (caseCode: string) => void }) {
+export function WorkbenchTasks({ data, caseCode, targetDutyId, onSelect }: { data: WorkspaceData; caseCode?: string; targetDutyId?: string; onSelect?: (caseCode: string) => void }) {
   const [scope, setScope] = useState("open");
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState("");
@@ -21,7 +21,7 @@ export function WorkbenchTasks({ data, caseCode, onSelect }: { data: WorkspaceDa
   const [error, setError] = useState("");
   const [changed,setChanged]=useState(false);
   useWorkspaceDraft(changed || Boolean(title.trim()), busy || Boolean(pending));
-  const visible = data.duties.filter(d => (!caseCode || d.caseId === caseCode) && (scope === "done" ? d.done : !d.done && (scope !== "overdue" || Date.parse(d.dueIso) < Date.now()))).sort((a,b) => (Date.parse(a.dueIso) || Infinity) - (Date.parse(b.dueIso) || Infinity));
+  const visible = data.duties.filter(d => (!caseCode || d.caseId === caseCode) && (targetDutyId ? d.id === targetDutyId : scope === "done" ? d.done : !d.done && (scope !== "overdue" || Date.parse(d.dueIso) < Date.now()))).sort((a,b) => (Date.parse(a.dueIso) || Infinity) - (Date.parse(b.dueIso) || Infinity));
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); if (busy || !title.trim() || !data.auth.user) return;
     setBusy(true); setError("");

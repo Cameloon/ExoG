@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ClipboardList, MessageSquare, ShieldCheck } from "lucide-react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/auth-context";
 import { useExternalSupabase } from "@/integrations/external/supabase";
 import { fetchDuties } from "@/lib/duties";
@@ -23,6 +23,7 @@ export function WorkspaceSidebarBoard() {
   const auth = useAuth();
   const client = useExternalSupabase();
   const location = useLocation();
+  const navigate = useNavigate();
   const [duties, setDuties] = useState<Duty[]>([]);
   const [requests, setRequests] = useState(0);
   const [unread, setUnread] = useState(0);
@@ -102,10 +103,19 @@ export function WorkspaceSidebarBoard() {
     setPreview({ day, left, top: rect.top, anchorX: side === "right" ? rect.right : rect.left, anchorY: rect.top + rect.height / 2, width: panelWidth, height: 0, side });
   };
   const scheduleOpen = (day: number, target: HTMLElement) => {
+    // Touch browsers synthesize hover when the menu trigger and a calendar cell
+    // occupy the same screen position. Hover previews are desktop-pointer only.
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     stopOpen(); stopClose(); setPreview(null);
-    openTimer.current = setTimeout(() => { if (target.isConnected) showPreview(day, target); }, 1500);
+    openTimer.current = setTimeout(() => { if (target.isConnected) showPreview(day, target); }, 500);
   };
   const leaveDay = () => { stopOpen(); scheduleClose(); };
+  const openDayTasks = (day: number) => {
+    const first = [...(dueDays.get(day) ?? [])].sort((a, b) => priorityRank(b) - priorityRank(a) || Date.parse(a.dueIso) - Date.parse(b.dueIso))[0];
+    if (!first) return;
+    stopOpen(); stopClose(); setPreview(null);
+    navigate(`/workspace?duty=${encodeURIComponent(first.id)}`);
+  };
   const previewItems = preview ? [...(dueDays.get(preview.day) ?? [])].sort((a, b) => priorityRank(b) - priorityRank(a) || Date.parse(a.dueIso) - Date.parse(b.dueIso)) : [];
   const leaderEdgeX = preview ? preview.side === "right" ? preview.left : preview.left + preview.width : 0;
   const leaderEdgeY = preview ? Math.max(preview.top + 16, Math.min(preview.anchorY, preview.top + preview.height - 16)) : 0;
@@ -131,7 +141,7 @@ export function WorkspaceSidebarBoard() {
             const isToday = day === now.getDate();
             const tone = hasDue ? dayTone(items, now) : null;
             const label = new Date(year, month, day).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
-            return <button key={day} type="button" aria-current={isToday ? "date" : undefined} aria-label={`${label}: ${hasDue ? `${items.length} ${items.length === 1 ? "Aufgabe oder Termin" : "Aufgaben oder Termine"}, ${tone === "critical" ? "kritisch oder überfällig" : tone === "high" ? "hoch" : "normal"}` : "Keine Aufgaben und Termine"}`} aria-expanded={preview?.day === day} aria-describedby={preview?.day === day ? "workspace-calendar-preview" : undefined} className={`workspace-mini-day${hasDue ? ` has-due is-${tone}` : " is-clear"}${isToday ? " is-today" : ""}`} onMouseEnter={event => scheduleOpen(day, event.currentTarget)} onMouseLeave={leaveDay} onFocus={event => showPreview(day, event.currentTarget)} onBlur={leaveDay} onClick={event => showPreview(day, event.currentTarget)} onKeyDown={event => { if (event.key === "Escape") { stopOpen(); stopClose(); setPreview(null); } }}>{day}</button>;
+            return <button key={day} type="button" aria-current={isToday ? "date" : undefined} aria-label={`${label}: ${hasDue ? `${items.length} ${items.length === 1 ? "Aufgabe oder Termin" : "Aufgaben oder Termine"}, ${tone === "critical" ? "kritisch oder überfällig" : tone === "high" ? "hoch" : "normal"}` : "Keine Aufgaben und Termine"}`} aria-expanded={preview?.day === day} aria-describedby={preview?.day === day ? "workspace-calendar-preview" : undefined} className={`workspace-mini-day${hasDue ? ` has-due is-${tone}` : " is-clear"}${isToday ? " is-today" : ""}`} onMouseEnter={event => scheduleOpen(day, event.currentTarget)} onMouseLeave={leaveDay} onFocus={event => showPreview(day, event.currentTarget)} onBlur={leaveDay} onClick={() => openDayTasks(day)} onKeyDown={event => { if (event.key === "Escape") { stopOpen(); stopClose(); setPreview(null); } }}>{day}</button>;
           })}
         </div>
       </div>

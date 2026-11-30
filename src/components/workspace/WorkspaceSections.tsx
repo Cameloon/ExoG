@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ArrowRight, AlertCircle, House, FileText, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,12 +17,27 @@ import type { WorkspaceData, WorkspaceAnimal } from "./useWorkspaceData";
 const DocumentsHub=lazy(()=>import("@/components/dashboard/DocumentsHub").then(m=>({default:m.DocumentsHub})));
 
 export function TodayOverview({data,onSelect}:{data:WorkspaceData;onSelect:(animal:WorkspaceAnimal)=>void}){
+  const [params]=useSearchParams();
+  const selectedDutyId=params.get("duty");
+  useEffect(()=>{
+    if(!selectedDutyId)return;
+    const id=selectedDutyId;
+      if(!id)return;
+      const duty=data.duties.find(item=>item.id===id);
+      if(!duty)return;
+      requestAnimationFrame(()=>{
+        const row=Array.from(document.querySelectorAll<HTMLElement>('.day-agenda .wb-task')).find(item=>item.textContent?.includes(duty.title));
+        row?.scrollIntoView({behavior:'smooth',block:'center'});
+        row?.classList.add('is-calendar-target');
+        if(row)setTimeout(()=>row.classList.remove('is-calendar-target'),1800);
+      });
+  },[data.duties,selectedDutyId]);
   const critical=data.animals.filter(a=>a.urgency==="critical");
   const checks=data.animals.filter(a=>animalRecordChecks(a).length);
   const unassigned=data.animals.filter(a=>a.owned&&!data.profile?.enclosures.some(e=>e.occupiedBy===a.case_code));
   return <div className="day-board">
     <section className="day-brief"><div><h2>Was heute Aufmerksamkeit braucht</h2><p>Aufgaben abschließen, Auffälligkeiten prüfen und offene Aufnahmen koordinieren.</p></div><div className="day-signals"><span><strong>{critical.length}</strong>Kritische Tiere</span><span><strong>{checks.length}</strong>Akten mit Hinweisen</span><span><strong>{data.requests.length}</strong>Aufnahmeanfragen</span></div></section>
-    <div className="day-columns"><div className="day-agenda"><WorkbenchTasks data={data} onSelect={code=>{const a=data.animals.find(w=>w.case_code===code);if(a)onSelect(a);}}/></div><section className="day-attention"><header><AlertCircle className="h-4 w-4"/><h2>Tiere im Fokus</h2></header>{[...critical,...checks.filter(a=>!critical.includes(a))].slice(0,8).map(a=><button key={a.id} onClick={()=>onSelect(a)}><span><strong>{a.common_name}</strong><small>{a.case_code} · {a.urgency==="critical"?"Kritische Dringlichkeit":animalRecordChecks(a)[0]}</small></span><ArrowRight className="h-4 w-4"/></button>)}{!checks.length&&!critical.length&&<p className="wb-empty-inline">Keine kritischen Tiere oder offenen Basisangaben.</p>}<Link to="/workspace/wards" className="day-all">Gesamten Bestand ansehen <ArrowRight className="h-3.5 w-3.5"/></Link></section></div>
+    <div className="day-columns"><div className="day-agenda"><WorkbenchTasks data={data} caseCode={selectedDutyId ? data.duties.find(item=>item.id===selectedDutyId)?.caseId : undefined} targetDutyId={selectedDutyId??undefined} onSelect={code=>{const a=data.animals.find(w=>w.case_code===code);if(a)onSelect(a);}}/></div><section className="day-attention"><header><AlertCircle className="h-4 w-4"/><h2>Tiere im Fokus</h2></header>{[...critical,...checks.filter(a=>!critical.includes(a))].slice(0,8).map(a=><button key={a.id} onClick={()=>onSelect(a)}><span><strong>{a.common_name}</strong><small>{a.case_code} · {a.urgency==="critical"?"Kritische Dringlichkeit":animalRecordChecks(a)[0]}</small></span><ArrowRight className="h-4 w-4"/></button>)}{!checks.length&&!critical.length&&<p className="wb-empty-inline">Keine kritischen Tiere oder offenen Basisangaben.</p>}<Link to="/workspace/wards" className="day-all">Gesamten Bestand ansehen <ArrowRight className="h-3.5 w-3.5"/></Link></section></div>
     <div className="day-handoffs"><Link to="/workspace/housing"><House/><div><h3>Unterbringung vorbereiten</h3><p>{unassigned.length} Tiere ohne Anlagenzuordnung</p></div><ArrowRight/></Link><Link to="/workspace/authority"><ShieldCheck/><div><h3>Aufnahmen abstimmen</h3><p>{data.requests.length} interne Behördenanfragen</p></div><ArrowRight/></Link><Link to="/workspace/documents"><FileText/><div><h3>Unterlagen fertigstellen</h3><p>Vorlagen, Nachweise und Statusberichte</p></div><ArrowRight/></Link></div>
   </div>;
 }

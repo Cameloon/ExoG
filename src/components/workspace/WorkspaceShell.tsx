@@ -134,6 +134,7 @@ export const WorkspaceShell = () => {
         .workspace-old-link{margin-top:20px;border-top:1px solid var(--ws-border);padding-top:17px;}
         .workspace-sidebar .workspace-old-link{display:none;}
         .workspace-board{margin-top:auto;padding-top:18px;border-top:1px solid var(--ws-border);}
+        .workspace-mobile-board{display:none;}
         .workspace-board-title{margin:0 0 7px;padding:0 9px;font:10px 'Geist Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:hsl(var(--muted-foreground));}
         .workspace-board-list{display:grid;gap:2px;}
         .workspace-board-link{display:flex;min-height:32px;align-items:center;gap:8px;padding:6px 9px;color:hsl(var(--muted-foreground));font-size:12px;}
@@ -210,7 +211,7 @@ export const WorkspaceShell = () => {
         .workspace-context p{margin:11px 0 0;color:hsl(var(--muted-foreground));font-size:12px;line-height:1.55;}
         .workspace-mobile-trigger{display:none;}
         @media(max-width:1199px){.workspace-phase-board{grid-template-columns:repeat(2,minmax(0,1fr));}}
-        @media(max-width:1023px){.workspace-layout{grid-template-columns:minmax(0,1fr);}.workspace-sidebar{display:none;}.workspace-mobile-trigger{display:inline-flex;}.workspace-view-switcher:not(.is-mobile){display:none;}.workspace-content{padding:22px 20px 36px;}.workspace-home-grid{grid-template-columns:minmax(0,1fr) 240px;gap:20px;}}
+        @media(max-width:1023px){.workspace-layout{grid-template-columns:minmax(0,1fr);}.workspace-sidebar{display:none;}.workspace-mobile-trigger{display:inline-flex;}.workspace-view-switcher:not(.is-mobile){display:none;}.workspace-content{padding:22px 20px 36px;}.workspace-home-grid{grid-template-columns:minmax(0,1fr) 240px;gap:20px;}.workspace-mobile-board{display:block;margin-top:20px;padding-top:16px;border-top:1px solid var(--ws-border);}.workspace-mobile-board .workspace-board{margin-top:0;padding-top:0;border-top:0;}.workspace-mobile-board .workspace-mini{max-width:300px;}}
         @media(max-width:700px){.workspace-topbar{min-height:58px;padding:0 12px;gap:8px;}.workspace-topbar-right{gap:4px;}.workspace-desktop-only{display:none!important;}.workspace-layout{display:block;}.workspace-content{padding:22px 16px 32px;}.workspace-home-grid{grid-template-columns:minmax(0,1fr);gap:20px;}.workspace-context{grid-row:2;padding-top:0;}.workspace-home h1{font-size:26px;}.workspace-next{align-items:flex-start;flex-direction:column;padding:17px;}.workspace-work-row{grid-template-columns:20px minmax(0,1fr) 16px;min-height:72px;padding:12px;}.workspace-work-row .workspace-row-arrow{grid-column:3;grid-row:1 / span 2;}.workspace-phase-board{grid-template-columns:minmax(0,1fr);}.workspace-phase-column{min-height:0;}.workspace-content main.container{padding-top:1.5rem;padding-bottom:2rem;}}
         @media(prefers-reduced-motion:reduce){.workspace-nav-link,.workspace-mini-day{transition:none;}.workspace-calendar-preview{animation:none;}}
       `}</style>
@@ -227,6 +228,7 @@ export const WorkspaceShell = () => {
               <Logo to="/workspace" className="mb-7" />
               
               {navigation}
+              <div className="workspace-mobile-board"><WorkspaceSidebarBoard /></div>
               <Button type="button" variant="outline" className="mt-6 w-full" onClick={() => void auth.signOut()}>
                 Abmelden
               </Button>
