@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { ward, setup, downloadedJson } from "./fixtures";
+import { ward, setup, downloadedJson, chooseOption } from "./fixtures";
 
 test("authority sees critical priority and can generate case documents", async ({ page }) => {
   await setup(page, "behoerde");
@@ -21,7 +21,7 @@ test("species and intake flow through save into the suggested documents", async 
   await page.getByLabel("Bezeichnung", { exact: false }).fill("Königspython");
   await page.getByLabel("Wiss. Name", { exact: true }).fill("Python regius");
   await expect(page.getByLabel("Schutzstatus (aus Artverzeichnis)")).toHaveValue("II");
-  await page.getByLabel("Aufnahmegrund · Verpflichtend").selectOption("found");
+  await chooseOption(page.getByLabel("Aufnahmegrund · Verpflichtend"), "Fundtier");
   await page.getByLabel("Vorgeschichte & Verhalten").fill("Auf einem Parkplatz gefunden.");
   await page.getByLabel("Pflegeanforderungen").fill("Tierärztliche Untersuchung geplant");
   await page
@@ -91,7 +91,7 @@ test("incomplete documents identify missing fields and export an explicit draft"
 test("surrendered animal gets an intake record and mobile document forms fit", async ({ page }) => {
   await setup(page, "einrichtung");
   await page.goto(`/wards?edit=${ward.id}`);
-  await page.getByLabel("Aufnahmegrund · Verpflichtend").selectOption("surrendered");
+  await chooseOption(page.getByLabel("Aufnahmegrund · Verpflichtend"), "Abgabe durch Halter:in");
   await page.getByRole("button", { name: "Speichern & Dokumente" }).click();
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(
@@ -239,7 +239,7 @@ test("document catalog archives revisions and derives registers from visible sto
   await setup(page, "einrichtung");
   await page.goto("/workspace/documents");
   await expect(page.getByRole("heading", { name: "Tierstammblatt / Tierakte" })).toBeVisible();
-  await page.getByLabel("Art der Kennzeichnung").selectOption("Transponder (ISO 11784/85)");
+  await chooseOption(page.getByLabel("Art der Kennzeichnung"), "Transponder (ISO 11784/85)");
   await page.getByLabel("Kennzeichen / Transponder-Nr. / Ring-Nr.").fill("TR-123");
   await page.getByRole("button", { name: "Im Archiv speichern" }).click();
   await expect(page.getByText("Version im Archiv gespeichert.")).toBeVisible();

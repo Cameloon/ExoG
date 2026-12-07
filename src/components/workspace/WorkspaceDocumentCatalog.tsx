@@ -10,6 +10,7 @@ import { ARCHIVE_STATUS_LABEL, archivedPayload, documentVersions, fetchDocumentA
 import { archiveAndExport, exportArchivedDocument, retryDocumentExport, saveDocumentVersion, type DocumentExportResult, type DocumentVersionInput } from "@/lib/documents/workflow";
 import { createDocumentDraft, documentDraftDirty, documentDraftKey, documentDraftReducer } from "@/lib/documents/drafts";
 import type { CaseFileWithAnimals } from "@/lib/case-files";
+import { WorkspaceSelect } from "./WorkspaceSelect";
 import { useExternalSupabase } from "@/integrations/external/supabase";
 import { preferredScrollBehavior } from "@/lib/motion";
 import { plural } from "@/lib/utils";
@@ -361,7 +362,7 @@ export function WorkspaceDocumentCatalog({ data, animal, caseFile, scope: reques
             {field.type === "textarea"
               ? <Textarea value={values[field.key] ?? ""} placeholder={field.placeholder} onChange={(event) => setValue(field.key, event.target.value)} />
               : field.type === "select"
-                ? <select value={values[field.key] ?? ""} onChange={(event) => setValue(field.key, event.target.value)}><option value="">Bitte auswählen</option>{field.options?.map((option) => <option key={option} value={option}>{option}</option>)}</select>
+                ? <WorkspaceSelect value={values[field.key] ?? ""} onChange={(value) => setValue(field.key, value)}><option value="">Bitte auswählen</option>{field.options?.map((option) => <option key={option} value={option}>{option}</option>)}</WorkspaceSelect>
                 : <Input type={field.type ?? "text"} value={values[field.key] ?? ""} placeholder={field.placeholder} onChange={(event) => setValue(field.key, event.target.value)} />}
           </label>)}
         </div>}
@@ -369,7 +370,7 @@ export function WorkspaceDocumentCatalog({ data, animal, caseFile, scope: reques
         <div className="doc-meta-fields">
           <label>Empfänger / zuständige Stelle<Input value={recipient} onChange={(event) => updateDraft({ recipient: event.target.value })} placeholder="Behörde, Empfänger oder interne Stelle" /></label>
           <label>Dokument- / Aktenzeichen<Input value={reference} onChange={(event) => updateDraft({ reference: event.target.value })} placeholder="Referenz für dieses Dokument" /></label>
-          <label>Archivstatus<select value={status} onChange={(event) => updateDraft({ status: event.target.value as ArchivedDocument["status"] })}>{(Object.keys(ARCHIVE_STATUS_LABEL) as ArchivedDocument["status"][]).map((key) => <option key={key} value={key}>{ARCHIVE_STATUS_LABEL[key]}</option>)}</select></label>
+          <label>Archivstatus<WorkspaceSelect value={status} onChange={(value) => updateDraft({ status: value as ArchivedDocument["status"] })}>{(Object.keys(ARCHIVE_STATUS_LABEL) as ArchivedDocument["status"][]).map((key) => <option key={key} value={key}>{ARCHIVE_STATUS_LABEL[key]}</option>)}</WorkspaceSelect></label>
         </div>
 
         {missingFields.length > 0 && <div className="doc-missing" role="alert"><ShieldAlert className="h-4 w-4" /><span>Fehlende Pflichtangaben: {missingFields.join(", ")}. Der Export wird als Entwurf markiert.</span></div>}

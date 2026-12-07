@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { Label } from "@/components/ui/label";
+import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 import { BUNDESLAENDER, LANDKREISE } from "@/lib/germanRegions";
 
 type Props = {
@@ -28,16 +29,16 @@ export const RegionSelect = ({
     <div className="grid gap-5 md:grid-cols-2">
       <div>
         <Label htmlFor={stateId} className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">{stateLabel}</Label>
-        <select
+        <WorkspaceSelect
           id={stateId}
           value={state}
-          onChange={(e) => onState(e.target.value)}
+          onChange={onState}
           required={required}
-          className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm"
+          className="mt-2"
         >
           <option value="" disabled>{required ? "Bundesland wählen …" : "—"}</option>
           {BUNDESLAENDER.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
+        </WorkspaceSelect>
       </div>
 
       <div>
@@ -50,17 +51,17 @@ export const RegionSelect = ({
             placeholder="Stadt (z.B. Berlin)" className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm"
           />
         ) : (
-          <select
+          <WorkspaceSelect
             id={districtId}
             value={district}
-            onChange={(e) => onDistrict(e.target.value)}
+            onChange={onDistrict}
             required={required}
             disabled={!state}
-            className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm disabled:opacity-50"
+            className="mt-2"
           >
             <option value="" disabled>{state ? "Landkreis wählen …" : "zuerst Bundesland"}</option>
             {districts.map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          </WorkspaceSelect>
         )}
       </div>
     </div>

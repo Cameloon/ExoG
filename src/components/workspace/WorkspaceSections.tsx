@@ -14,6 +14,7 @@ import { wardToCase } from "@/lib/care-logs";
 import { WorkbenchTasks } from "./WorkbenchTasks";
 import { WorkspaceDocumentCatalog, RegisterStation } from "./WorkspaceDocumentCatalog";
 import { WorkspaceLink as Link } from "./WorkspaceLink";
+import { WorkspaceSelect } from "./WorkspaceSelect";
 import { useWorkspaceDraft } from "./useWorkspaceDraft";
 import { managesAnimal, type WorkspaceData, type WorkspaceAnimal } from "./useWorkspaceData";
 const DocumentsHub=lazy(()=>import("@/components/dashboard/DocumentsHub").then(m=>({default:m.DocumentsHub})));
@@ -48,7 +49,7 @@ export function TodayOverview({data,onSelect}:{data:WorkspaceData;onSelect:(anim
 
 export function DocumentStation({data,animal,onSelect,initialTemplate,onEdit}:{data:WorkspaceData;animal?:WorkspaceAnimal;onSelect:(animal:WorkspaceAnimal)=>void;initialTemplate:DocumentKey|null;onEdit:()=>void}){
   const [view,setView]=useState<"record"|"register"|"operations">("record");
-  return <section className="document-station"><header className="document-station-head"><div><h2>Vom Vorgang zur fertigen Unterlage</h2><p>Registervorlage wählen, Falldaten automatisch übernehmen, Version archivieren und Paket herunterladen.</p></div><label>Tier / Fall<select aria-label="Tier für Dokumente" value={animal?.id??""} onChange={e=>{const a=data.animals.find(w=>w.id===e.target.value);if(a)onSelect(a);}}><option value="" disabled>Tier auswählen</option>{data.animals.map(a=><option key={a.id} value={a.id}>{a.common_name} · {a.case_code}</option>)}</select></label></header>
+  return <section className="document-station"><header className="document-station-head"><div><h2>Vom Vorgang zur fertigen Unterlage</h2><p>Registervorlage wählen, Falldaten automatisch übernehmen, Version archivieren und Paket herunterladen.</p></div><label>Tier / Fall<WorkspaceSelect aria-label="Tier für Dokumente" value={animal?.id??""} onChange={value=>{const a=data.animals.find(w=>w.id===value);if(a)onSelect(a);}}><option value="" disabled>Tier auswählen</option>{data.animals.map(a=><option key={a.id} value={a.id}>{a.common_name} · {a.case_code}</option>)}</WorkspaceSelect></label></header>
     <div className="workspace-view-switcher mt-5 mb-4" role="group" aria-label="Dokumentenbereiche">
       <button type="button" className={`workspace-view-link ${view==="record"?"is-active":""}`} aria-pressed={view==="record"} onClick={()=>setView("record")}>Tierakte</button>
       <button type="button" className={`workspace-view-link ${view==="register"?"is-active":""}`} aria-pressed={view==="register"} onClick={()=>setView("register")}>Register</button>

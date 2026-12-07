@@ -7,6 +7,7 @@ import { SentinelPicker } from "@/components/SentinelPicker";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
+import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 import { useExternalSupabase } from "@/integrations/external/supabase";
 import { useAuth } from "@/hooks/auth-context";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -1031,19 +1032,19 @@ const ApprovedView = ({
                     Quarantäne und Laborbefund werden hier für die Übergabe dokumentiert.
                   </p>
                   <div className="mt-3 grid gap-3 md:grid-cols-3">
-                    <select
+                    <WorkspaceSelect
                       value={qEdit[w.id]?.status ?? w.quarantine_status}
-                      onChange={(e) => setQEdit((p) => ({
+                      onChange={(value) => setQEdit((p) => ({
                         ...p,
-                        [w.id]: { status: e.target.value as Ward["quarantine_status"], until: p[w.id]?.until ?? w.quarantine_until?.slice(0, 10) ?? "", labFile: p[w.id]?.labFile ?? null },
+                        [w.id]: { status: value as Ward["quarantine_status"], until: p[w.id]?.until ?? w.quarantine_until?.slice(0, 10) ?? "", labFile: p[w.id]?.labFile ?? null },
                       }))}
-                      className="h-9 border border-border bg-background px-2 text-xs"
+                      className="h-9"
                       aria-label="Quarantäne-Status ändern"
                     >
                       {Object.entries(quarantineLabel).map(([v, lbl]) => (
                         <option key={v} value={v}>{lbl}</option>
                       ))}
-                    </select>
+                    </WorkspaceSelect>
                     {(qEdit[w.id]?.status ?? w.quarantine_status) === "in_quarantine" && (
                       <Input
                         type="date"
@@ -1158,16 +1159,16 @@ const ApprovedView = ({
                 {managed ? (
                   <label className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
                     {owned ? "Du betreust diesen Ward ·" : "Verwaltung ·"} Outcome
-                    <select
+                    <WorkspaceSelect
                       value={w.status}
-                      onChange={(e) => setWardStatus(w.id, e.target.value as Ward["status"])}
-                      className="h-8 border border-border bg-background px-2 text-xs normal-case tracking-normal text-foreground"
+                      onChange={(value) => setWardStatus(w.id, value as Ward["status"])}
+                      className="h-8"
                       aria-label="Ward-Status ändern"
                     >
                       {Object.entries(statusLabel).map(([v, lbl]) => (
                         <option key={v} value={v}>{lbl}</option>
                       ))}
-                    </select>
+                    </WorkspaceSelect>
                   </label>
                 ) : expressed ? (
                   <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
@@ -1373,16 +1374,16 @@ const WardForm = ({
         <datalist id="ward-cites-values">{["I", "II", "III", "I/II", "I/II/NC", "NC"].map((listing) => <option key={listing} value={listing} />)}</datalist>
         <p className="mt-1 text-xs text-muted-foreground">{protectionStatus(form.cites_listing).label}. Bei manueller Korrektur den Nachweis im Herkunftsfeld vermerken. EU-Anhänge nicht mit CITES gleichsetzen.</p>
       </div>
-      <div><Label htmlFor="ward-sex">Geschlecht</Label><select id="ward-sex" className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm" value={form.sex} onChange={(e) => update("sex", e.target.value)}>
+      <div><Label htmlFor="ward-sex">Geschlecht</Label><WorkspaceSelect id="ward-sex" className="mt-2" value={form.sex} onChange={(value) => update("sex", value)}>
         <option value="">Noch nicht bestimmt</option><option value="weiblich">Weiblich</option><option value="männlich">Männlich</option><option value="unbekannt">Unbekannt</option>
         {form.sex && !["weiblich", "männlich", "unbekannt"].includes(form.sex) && <option value={form.sex}>{form.sex}</option>}
-      </select></div>
+      </WorkspaceSelect></div>
       <Field label="Alter (geschätzt)" value={form.age_estimate} onChange={(v) => update("age_estimate", v)} placeholder="ca. 6 Jahre" />
       <Field label="Größe / Gewicht" value={form.size_estimate} onChange={(v) => update("size_estimate", v)} placeholder="48 cm / 420 g" />
       <h2 className="md:col-span-2 mt-3 font-display text-xl">2 · Aufnahme und Zuständigkeit</h2>
-      <div><Label htmlFor="ward-intake">Aufnahmegrund · Verpflichtend</Label><select id="ward-intake" required className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm" value={form.intake_type} onChange={(e) => update("intake_type", intakeType(e.target.value))}>
+      <div><Label htmlFor="ward-intake">Aufnahmegrund · Verpflichtend</Label><WorkspaceSelect id="ward-intake" required className="mt-2" value={form.intake_type} onChange={(value) => update("intake_type", intakeType(value))}>
         {Object.entries(INTAKE_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select><p className="mt-1 text-xs text-muted-foreground">Bestimmt die vorausgewählte Dokumentvorlage. Eigentum und amtliche Verwahrung werden gesondert erfasst.</p></div>
+      </WorkspaceSelect><p className="mt-1 text-xs text-muted-foreground">Bestimmt die vorausgewählte Dokumentvorlage. Eigentum und amtliche Verwahrung werden gesondert erfasst.</p></div>
       <div>
         <Field label="Standortregion" value={isBehoerde ? region ?? "" : form.region} readOnly={isBehoerde} onChange={(v) => update("region", v)} placeholder="DE-Süd, AT, …" />
         {isBehoerde && <p className="mt-1 text-xs text-muted-foreground">{region ? "Entspricht deinem zugewiesenen Zuständigkeitsgebiet." : "Bitte lasse dein Zuständigkeitsgebiet durch einen Admin hinterlegen."}</p>}
@@ -1392,48 +1393,48 @@ const WardForm = ({
         <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
           Dringlichkeit
         </Label>
-        <select
+        <WorkspaceSelect
           value={form.urgency}
-          onChange={(e) => update("urgency", e.target.value)}
-          className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm"
+          onChange={(value) => update("urgency", value)}
+          className="mt-2"
           aria-label="Dringlichkeit"
         >
           <option value="standard">Standard</option>
           <option value="urgent">Erhöht</option>
           <option value="critical">Kritisch</option>
-        </select>
+        </WorkspaceSelect>
       </div>
 
       <div>
         <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
           Vermittlungsart
         </Label>
-        <select
+        <WorkspaceSelect
           value={form.placement_type}
-          onChange={(e) => update("placement_type", e.target.value as FormState["placement_type"])}
-          className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm"
+          onChange={(value) => update("placement_type", value as FormState["placement_type"])}
+          className="mt-2"
           aria-label="Vermittlungsart"
         >
           <option value="endstelle">Endstelle gesucht (Übereignung)</option>
           <option value="pflegestelle">Pflegestelle gesucht (vorübergehende Betreuung)</option>
-        </select>
+        </WorkspaceSelect>
       </div>
 
       <div>
         <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
           Quarantäne-Status
         </Label>
-        <select
+        <WorkspaceSelect
           value={form.quarantine_status}
-          onChange={(e) => update("quarantine_status", e.target.value as FormState["quarantine_status"])}
-          className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm"
+          onChange={(value) => update("quarantine_status", value as FormState["quarantine_status"])}
+          className="mt-2"
           aria-label="Quarantäne-Status"
         >
           <option value="unknown">Unbekannt</option>
           <option value="in_quarantine">In Quarantäne</option>
           <option value="quarantine_safe">Quarantäne-Safe (neg. Laborbefund)</option>
           <option value="suspected">Verdacht / erkrankt</option>
-        </select>
+        </WorkspaceSelect>
         {form.quarantine_status === "in_quarantine" && (
           <div className="mt-2">
             <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { CareLog } from "@/lib/dashboard-data";
 import { CARE_METRIC_RANGES, RATIONALE_RULES, careMetricsFromFields, validateRationale } from "@/lib/care-log-validation";
+import { WorkspaceSelect } from "./WorkspaceSelect";
 
 type Props = {
   type: CareLog["type"]; onType: (value: CareLog["type"]) => void;
@@ -49,7 +50,7 @@ export function WorkspaceCareComposer(p: Props) {
         {p.type === "Fütterung" && <>{field("feed", "Futterart *", p.feedItem, p.onFeedItem, "z. B. Heuschrecken")}{field("amount", "Menge (g)", p.feedAmountG, p.onFeedAmountG, "z. B. 35", true)}</>}
         {p.type === "Klima" && <>{field("temp", "Temperatur (°C)", p.tempC, p.onTempC, "z. B. 28.5", true)}{field("humidity", "Luftfeuchte (%)", p.humidity, p.onHumidity, "z. B. 70", true)}</>}
       </div>
-      {p.type === "Beobachtung" && <div className="mt-4"><label htmlFor={`${id}-behavior`} className="text-xs text-muted-foreground">Verhalten (optional)</label><select id={`${id}-behavior`} className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm" value={p.behavior} onChange={e => p.onBehavior(e.target.value as Props["behavior"] & NonNullable<CareLog["metrics"]>["behavior"])}><option value="">Bitte wählen</option>{["ruhig", "aktiv", "aggressiv", "apathisch", "stressbereit"].map(value => <option key={value}>{value}</option>)}</select></div>}
+      {p.type === "Beobachtung" && <div className="mt-4"><label htmlFor={`${id}-behavior`} className="text-xs text-muted-foreground">Verhalten (optional)</label><WorkspaceSelect id={`${id}-behavior`} className="mt-2" value={p.behavior} onChange={value => p.onBehavior(value as Props["behavior"] & NonNullable<CareLog["metrics"]>["behavior"])}><option value="">Bitte wählen</option>{["ruhig", "aktiv", "aggressiv", "apathisch", "stressbereit"].map(value => <option key={value}>{value}</option>)}</WorkspaceSelect></div>}
       <div className="mt-5"><label htmlFor={`${id}-note`} className="text-sm font-medium">{water && p.type === "Reinigung" ? "Wasserversorgung" : "Beobachtung / Notiz"} *</label><Textarea id={`${id}-note`} value={p.note} onChange={e => p.onNote(e.target.value)} placeholder="Werte, Auffälligkeiten, Sichtkontakt…" className="mt-2 min-h-24" required /></div>
       <div className="mt-4"><label htmlFor={`${id}-reason`} className="text-sm font-medium">Details & Begründung *</label><p id={`${id}-hint`} className="mt-1 text-xs leading-relaxed text-muted-foreground">{rule.hint}</p><Textarea id={`${id}-reason`} aria-describedby={`${id}-hint`} value={p.rationale} onChange={e => p.onRationale(e.target.value)} className="mt-2 min-h-24" required />
         <p className="mt-2 text-xs text-muted-foreground" aria-live="polite">{validation.ok ? "Angaben vollständig. Bereit zum Speichern." : validation.reason}</p>

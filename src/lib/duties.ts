@@ -9,6 +9,9 @@ type Client = SupabaseClient<Database>;
 type DutyRow = {
   id: string;
   case_code: string | null;
+  reference_type: "animal" | "record" | "enclosure" | "contact" | null;
+  reference_id: string | null;
+  reference_label: string | null;
   title: string;
   category: string;
   priority: string;
@@ -37,6 +40,9 @@ const toDuty = (r: DutyRow): Duty => ({
   id: r.id,
   title: r.title,
   caseId: r.case_code ?? undefined,
+  referenceType: r.reference_type ?? undefined,
+  referenceId: r.reference_id ?? undefined,
+  referenceLabel: r.reference_label ?? undefined,
   due: formatDue(r.due_at),
   dueIso: r.due_at ?? "",
   priority: r.priority as DutyPriority,
@@ -48,7 +54,7 @@ export async function fetchDuties(client: Client, userId: string, page = 0, page
   const from = page * pageSize;
   const { data, error } = await client
     .from("duties")
-    .select("id, case_code, title, category, priority, due_at, done")
+    .select("id, case_code, reference_type, reference_id, reference_label, title, category, priority, due_at, done")
     .eq("owner_id", userId)
     .order("created_at", { ascending: false })
     .range(from, from + pageSize - 1);
@@ -60,6 +66,9 @@ export type NewDuty = {
   ownerId: string;
   title: string;
   caseCode: string | null;
+  referenceType?: "animal" | "record" | "enclosure" | "contact" | null;
+  referenceId?: string | null;
+  referenceLabel?: string | null;
   category: string;
   priority: DutyPriority;
   dueIso: string | null;
@@ -73,12 +82,15 @@ export async function addDuty(client: Client, input: NewDuty): Promise<Duty> {
       owner_id: input.ownerId,
       title: input.title,
       case_code: input.caseCode,
+      reference_type: input.referenceType ?? null,
+      reference_id: input.referenceId ?? null,
+      reference_label: input.referenceLabel ?? null,
       category: input.category,
       priority: input.priority,
       // ponytail: guard malformed datetime-local strings instead of throwing a RangeError
       due_at: due && !Number.isNaN(due.getTime()) ? due.toISOString() : null,
     })
-    .select("id, case_code, title, category, priority, due_at, done")
+    .select("id, case_code, reference_type, reference_id, reference_label, title, category, priority, due_at, done")
     .single();
   if (error) throw error;
   return toDuty(data as DutyRow);

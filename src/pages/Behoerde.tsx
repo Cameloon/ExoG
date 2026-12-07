@@ -9,6 +9,7 @@ import { fetchWardAssignmentRequestsForWard, requestWardAssignment, type WardAss
 import { useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
+import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 import { WorkspaceNavigationGuardContext } from "@/components/workspace/navigation-guard";
 import { useExternalSupabase } from "@/integrations/external/supabase";
 import { useAuth } from "@/hooks/auth-context";
@@ -724,15 +725,15 @@ const Behoerde = () => {
                               <div className="flex flex-wrap items-end gap-2">
                                 <label className="min-w-28">
                                   <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Radius</span>
-                                  <select aria-label="Suchradius" value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value) as 25 | 50 | 100)} className="mt-1 h-9 w-full border border-border bg-background px-2 text-sm">
+                                  <WorkspaceSelect aria-label="Suchradius" value={radiusKm} onChange={(value) => setRadiusKm(Number(value) as 25 | 50 | 100)} className="mt-1 h-9">
                                     {[25, 50, 100].map((km) => <option key={km} value={km}>{km} km</option>)}
-                                  </select>
+                                  </WorkspaceSelect>
                                 </label>
-                                <select aria-label="Sentinel anfragen"
+                                <WorkspaceSelect aria-label="Sentinel anfragen"
                                   value={assignTo}
-                                  onChange={(e) => { setAssignTo(e.target.value); setSelSentinelId(e.target.value || null); }}
+                                  onChange={(value) => { setAssignTo(value); setSelSentinelId(value || null); }}
                                   disabled={originLoading || !originCoordinates}
-                                  className="h-9 min-w-0 flex-1 border border-border bg-background px-2 text-sm"
+                                  className="h-9 min-w-0 flex-1"
                                 >
                                   <option value="">Sentinel wählen …</option>
                                   {nearbySentinels.map(({ sentinel: s, distanceKm: distance }) => {
@@ -743,7 +744,7 @@ const Behoerde = () => {
                                       {s.full_name} · {location} · ca. {Math.round(distance)} km{s.capacity ? ` — ${formatCapacity(s.capacity)}` : ""}{alreadyRequested ? " · angefragt" : ""}
                                     </option>
                                   );})}
-                                </select>
+                                </WorkspaceSelect>
                                 <Button size="sm" disabled={!assignTo || !nearbySentinels.some(({ sentinel: s }) => s.user_id === assignTo) || assigning || assignmentRequests.some((request) => request.sentinel_id === assignTo && request.status === "open")} onClick={() => requestSentinel(sel.id)}>
                                   {assigning ? "Sende …" : "Anfrage senden"}
                                 </Button>

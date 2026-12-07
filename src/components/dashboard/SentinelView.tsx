@@ -3,6 +3,7 @@ import { WorkspaceCareComposer } from "@/components/workspace/WorkspaceCareCompo
 import "@/components/workspace/workspace-care.css";
 import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
 import { WorkspaceNavigationGuardContext } from "@/components/workspace/navigation-guard";
+import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 import { useLocation } from "react-router-dom";
 import { AppFeedback } from "@/components/AppFeedback";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -666,7 +667,7 @@ export const SentinelView = ({ live = false, initialTab = "overview" }: { live?:
         {/* My animals */}
         <section className={isWorkspace ? "workspace-animal-index" : "lg:col-span-5"}>
           <h2 className="text-xl tracking-tight">{isWorkspace ? "Meine Tiere" : "Meine Pflegestellen"}</h2>
-          {isWorkspace && myCases.length > 0 && <select aria-label="Aktuelles Tier" className="workspace-mobile-animal h-11 w-full border border-border bg-background px-3 text-sm" value={activeId} disabled={saving} onChange={e => jumpToCase(e.target.value)}>{!activeId && <option value="">Tier auswählen</option>}{myCases.map(c => <option key={c.id} value={c.id}>{c.german} · {c.id}</option>)}</select>}
+          {isWorkspace && myCases.length > 0 && <WorkspaceSelect aria-label="Aktuelles Tier" className="workspace-mobile-animal h-11" value={activeId} disabled={saving} onChange={jumpToCase}>{!activeId && <option value="">Tier auswählen</option>}{myCases.map(c => <option key={c.id} value={c.id}>{c.german} · {c.id}</option>)}</WorkspaceSelect>}
           {isWorkspace && <Input aria-label="Tiere suchen" placeholder="Tier, Art oder Fallnummer" value={animalSearch} onChange={e => setAnimalSearch(e.target.value)} className="mt-4" />}
           <div className={`mt-4 space-y-px bg-border ${myCases.length ? "workspace-populated-animals" : ""}`}>
             {live && booting && (

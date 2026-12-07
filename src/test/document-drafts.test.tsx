@@ -28,6 +28,10 @@ const archived: ArchivedDocument = {
 const choose = (title: string) => fireEvent.click(screen.getAllByRole("listitem").find(item => item.textContent?.includes(title))!);
 const edit = (value: string) => fireEvent.change(screen.getByLabelText("Zusätzliche Angaben"), { target: { value } });
 const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const archiveStatus = (label: string) => {
+  fireEvent.keyDown(screen.getByLabelText("Archivstatus"), { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: label }));
+};
 const save = () => fireEvent.click(screen.getByRole("button", { name: /^(Im Archiv speichern|Neue Version speichern)$/ }));
 const download = () => fireEvent.click(screen.getByRole("button", { name: "PDF + Daten erstellen" }));
 const retry = () => fireEvent.click(screen.getByRole("button", { name: "Export erneut herunterladen" }));
@@ -64,7 +68,7 @@ it("acknowledges only the submitted revision when fields and metadata change dur
   expect(screen.getByLabelText("Zusätzliche Angaben")).toBeEnabled();
   edit("UNSAVED NEW TEXT");
   change("Empfänger / zuständige Stelle", "New recipient");
-  change("Archivstatus", "ready");
+  archiveStatus("Zur Prüfung");
   await act(async () => finish({ data: "saved", error: null }));
   expect(client.rpc.mock.calls[0][1]).toMatchObject({ p_data: { values: { notes: "SAVED TEXT" } }, p_recipient: "", p_status: "draft" });
   expect(screen.getByLabelText("Zusätzliche Angaben")).toHaveValue("UNSAVED NEW TEXT");
@@ -78,11 +82,11 @@ it("isolates loaded revision parents and all metadata by template", async () => 
   vi.mocked(fetchDocumentArchive).mockResolvedValue([archived]);
   renderCatalog();
   fireEvent.click(await screen.findByRole("button", { name: "Neue Version" }));
-  change("Archivstatus", "ready");
+  archiveStatus("Zur Prüfung");
   choose("Aufnahme / Abgabe");
   expect(screen.getByLabelText("Empfänger / zuständige Stelle")).toHaveValue("");
   expect(screen.getByLabelText("Dokument- / Aktenzeichen")).toHaveValue("");
-  expect(screen.getByLabelText("Archivstatus")).toHaveValue("draft");
+  expect(screen.getByLabelText("Archivstatus")).toHaveTextContent("Entwurf");
   save();
   await waitFor(() => expect(useWorkspaceDraft).toHaveBeenLastCalledWith(true, false));
   expect(client.rpc.mock.calls[0][1]).toMatchObject({ p_template_id: "tier-aufnahme", p_supersedes_id: null });
@@ -90,7 +94,7 @@ it("isolates loaded revision parents and all metadata by template", async () => 
   expect(screen.getByLabelText("Zusätzliche Angaben")).toHaveValue("Archived text");
   expect(screen.getByLabelText("Empfänger / zuständige Stelle")).toHaveValue("A-Recipient");
   expect(screen.getByLabelText("Dokument- / Aktenzeichen")).toHaveValue("A-REF");
-  expect(screen.getByLabelText("Archivstatus")).toHaveValue("ready");
+  expect(screen.getByLabelText("Archivstatus")).toHaveTextContent("Zur Prüfung");
   save();
   await waitFor(() => expect(useWorkspaceDraft).toHaveBeenLastCalledWith(false, false));
   expect(client.rpc.mock.calls[1][1]).toMatchObject({ p_template_id: "tier-stammblatt", p_supersedes_id: "old-A" });

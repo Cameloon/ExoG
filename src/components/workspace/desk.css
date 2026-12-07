@@ -25,7 +25,6 @@ a.desk-row:hover{background:hsl(var(--secondary))}
 .desk-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding:20px 0}
 .desk-toolbar label{font-size:12px;color:hsl(var(--muted-foreground));display:grid;gap:7px;min-width:160px;flex:1}
 .desk-toolbar label:first-child{flex:2}
-.desk select{height:40px;max-width:100%;min-width:0;border:1px solid var(--desk-line);background:hsl(var(--background));padding:0 12px;color:hsl(var(--foreground));font-size:14px}
 .desk-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
 .desk-table th{font-weight:400;color:hsl(var(--muted-foreground));font-size:12px;padding:12px 16px;background:hsl(var(--surface));border-block:1px solid var(--desk-line)}
 .desk-table td{padding:18px 16px;border-bottom:1px solid var(--desk-line);vertical-align:middle}

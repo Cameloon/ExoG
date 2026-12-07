@@ -296,12 +296,12 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
             {sentinel.contact.phone && (
               <li className="flex items-center gap-2">
                 <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="font-mono text-xs">{sentinel.contact.phone}</span>
+                <span>{sentinel.contact.phone}</span>
               </li>
             )}
             <li className="flex items-center gap-2">
               <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-              <span className="font-mono text-xs">{sentinel.contact.email}</span>
+              <span>{sentinel.contact.email}</span>
             </li>
             {sentinel.vetOnCall.name && (
               <li className="flex items-start gap-2 border-t border-border pt-2">
@@ -312,7 +312,7 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
                   </div>
                   <div className="text-sm">
                     {sentinel.vetOnCall.name} ·{" "}
-                    <span className="font-mono text-xs">{sentinel.vetOnCall.phone}</span>
+                    <span>{sentinel.vetOnCall.phone}</span>
                   </div>
                 </div>
               </li>
@@ -422,13 +422,13 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
                         <SelectTrigger
                           aria-label={`Terrarium für ${ward.caseId} · Pflicht`}
                           aria-required="true"
-                          className="h-9 w-full border-border bg-background font-mono text-xs sm:w-72"
+                          className="h-9 w-full sm:w-72"
                         >
                           <SelectValue placeholder={sentinel.enclosures.length ? "Terrarium zuweisen · Pflicht" : "Zuerst Anlage anlegen"} />
                         </SelectTrigger>
                         <SelectContent>
                           {ward.enclosureId && !assigned && (
-                            <SelectItem value={ward.enclosureId} disabled className="font-mono text-xs">
+                            <SelectItem value={ward.enclosureId} disabled>
                               Anlage {ward.enclosureId} fehlt · neu zuweisen
                             </SelectItem>
                           )}
@@ -438,7 +438,7 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
                             );
                             const unavailable = usedByAnother || ["reinigung", "wartung"].includes(enclosure.status);
                             return (
-                              <SelectItem key={enclosure.id} value={enclosure.id} disabled={unavailable} className="font-mono text-xs">
+                              <SelectItem key={enclosure.id} value={enclosure.id} disabled={unavailable}>
                                 {enclosure.id} · {enclosure.type}{usedByAnother ? " · belegt" : ["reinigung", "wartung"].includes(enclosure.status) ? ` · ${enclosure.status}` : ""}
                               </SelectItem>
                             );
@@ -598,12 +598,12 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
             </div>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               <Select value={newCategory} onValueChange={(v) => setNewCategory(v as DutyCategory)}>
-                <SelectTrigger className="h-9 border-border bg-background font-mono text-xs">
+                <SelectTrigger className="h-9">
                   <SelectValue placeholder="Kategorie" />
                 </SelectTrigger>
                 <SelectContent>
                   {CATEGORIES.map((c) => (
-                    <SelectItem key={c} value={c} className="font-mono text-xs">
+                    <SelectItem key={c} value={c}>
                       {c}
                     </SelectItem>
                   ))}
@@ -611,12 +611,12 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
               </Select>
 
               <Select value={newPriority} onValueChange={(v) => setNewPriority(v as DutyPriority)}>
-                <SelectTrigger className="h-9 border-border bg-background font-mono text-xs">
+                <SelectTrigger className="h-9">
                   <SelectValue placeholder="Priorität" />
                 </SelectTrigger>
                 <SelectContent>
                   {PRIORITIES.map((p) => (
-                    <SelectItem key={p} value={p} className="font-mono text-xs uppercase">
+                    <SelectItem key={p} value={p}>
                       {p}
                     </SelectItem>
                   ))}
@@ -624,15 +624,15 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
               </Select>
 
               <Select value={newCaseId} onValueChange={setNewCaseId}>
-                <SelectTrigger className="h-9 border-border bg-background font-mono text-xs">
+                <SelectTrigger className="h-9">
                   <SelectValue placeholder="Fall" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE_CASE} className="font-mono text-xs">
+                  <SelectItem value={NONE_CASE}>
                     — kein Fall —
                   </SelectItem>
                   {cases.map((c) => (
-                    <SelectItem key={c.id} value={c.id} className="font-mono text-xs">
+                    <SelectItem key={c.id} value={c.id}>
                       {c.id} · {c.german}
                     </SelectItem>
                   ))}
@@ -643,7 +643,7 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
                 type="datetime-local"
                 value={newDueIso}
                 onChange={(e) => setNewDueIso(e.target.value)}
-                className="h-9 border-border bg-background font-mono text-xs"
+                className="h-9"
               />
             </div>
             <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
@@ -655,15 +655,15 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
           <div className="flex flex-wrap items-center gap-2 border-b border-border bg-background/30 p-4">
             <Filter className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <Select value={filterCaseId} onValueChange={setFilterCaseId}>
-              <SelectTrigger className="h-8 w-auto min-w-[140px] border-border bg-background font-mono text-xs">
+              <SelectTrigger className="h-8 w-auto min-w-[140px] font-mono">
                 <SelectValue placeholder="Fall" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL_CASE} className="font-mono text-xs">
+                <SelectItem value={ALL_CASE}>
                   Alle Fälle
                 </SelectItem>
                 {cases.map((c) => (
-                  <SelectItem key={c.id} value={c.id} className="font-mono text-xs">
+                  <SelectItem key={c.id} value={c.id}>
                     {c.id} · {c.german}
                   </SelectItem>
                 ))}
@@ -671,15 +671,15 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
             </Select>
 
             <Select value={filterCategory} onValueChange={setFilterCategory}>
-              <SelectTrigger className="h-8 w-auto min-w-[120px] border-border bg-background font-mono text-xs">
+              <SelectTrigger className="h-8 w-auto min-w-[120px] font-mono">
                 <SelectValue placeholder="Kategorie" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL_CATEGORY} className="font-mono text-xs">
+                <SelectItem value={ALL_CATEGORY}>
                   Alle Kategorien
                 </SelectItem>
                 {CATEGORIES.map((c) => (
-                  <SelectItem key={c} value={c} className="font-mono text-xs">
+                  <SelectItem key={c} value={c}>
                     {c}
                   </SelectItem>
                 ))}
@@ -687,15 +687,15 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
             </Select>
 
             <Select value={filterPriority} onValueChange={setFilterPriority}>
-              <SelectTrigger className="h-8 w-auto min-w-[120px] border-border bg-background font-mono text-xs">
+              <SelectTrigger className="h-8 w-auto min-w-[120px] font-mono">
                 <SelectValue placeholder="Priorität" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL_PRIORITY} className="font-mono text-xs">
+                <SelectItem value={ALL_PRIORITY}>
                   Alle Prioritäten
                 </SelectItem>
                 {PRIORITIES.map((p) => (
-                  <SelectItem key={p} value={p} className="font-mono text-xs uppercase">
+                  <SelectItem key={p} value={p}>
                     {p}
                   </SelectItem>
                 ))}
@@ -705,17 +705,17 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
             <div className="ml-auto flex items-center gap-2">
               <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
               <Select value={sortBy} onValueChange={(v) => setSortBy(v as "due" | "priority" | "title")}>
-                <SelectTrigger className="h-8 w-auto min-w-[140px] border-border bg-background font-mono text-xs">
+                <SelectTrigger className="h-8 w-auto min-w-[140px] font-mono">
                   <SelectValue placeholder="Sortieren" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="due" className="font-mono text-xs">
+                  <SelectItem value="due">
                     Fälligkeit
                   </SelectItem>
-                  <SelectItem value="priority" className="font-mono text-xs">
+                  <SelectItem value="priority">
                     Priorität
                   </SelectItem>
-                  <SelectItem value="title" className="font-mono text-xs">
+                  <SelectItem value="title">
                     Titel A–Z
                   </SelectItem>
                 </SelectContent>
@@ -893,12 +893,12 @@ const EnclosureEditor = ({ slot, isNew, error, saving, onChange, onCancel, onCom
         <label className="space-y-1">
           <span className={fieldLabel}>Anlagentyp</span>
           <Select value={slot.type} onValueChange={(v) => onChange({ ...slot, type: v as EnclosureSlot["type"] })}>
-            <SelectTrigger className="h-9 border-border bg-background font-mono text-xs">
+            <SelectTrigger className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {ENCLOSURE_TYPES.map((t) => (
-                <SelectItem key={t} value={t} className="font-mono text-xs">
+                <SelectItem key={t} value={t}>
                   {t}
                 </SelectItem>
               ))}
@@ -923,12 +923,12 @@ const EnclosureEditor = ({ slot, isNew, error, saving, onChange, onCancel, onCom
             </div>
           ) : (
             <Select value={slot.status} onValueChange={(v) => onChange({ ...slot, status: v as EnclosureSlot["status"] })}>
-              <SelectTrigger className="h-9 border-border bg-background font-mono text-xs uppercase">
+              <SelectTrigger className="h-9 font-mono uppercase">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {ENCLOSURE_STATUSES.filter((status) => status !== "belegt").map((status) => (
-                  <SelectItem key={status} value={status} className="font-mono text-xs uppercase">
+                  <SelectItem key={status} value={status}>
                     {status}
                   </SelectItem>
                 ))}

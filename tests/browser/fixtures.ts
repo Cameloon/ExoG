@@ -1,6 +1,12 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
+
+/** Open a Radix select trigger and pick the option by its visible label. */
+export async function chooseOption(trigger: Locator, name: string | RegExp) {
+  await trigger.click();
+  await trigger.page().getByRole("option", { name }).click();
+}
 
 export const ward = {
   id: "20000000-0000-0000-0000-000000000001",

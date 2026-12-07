@@ -2,7 +2,6 @@
 .messages-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start;margin-top:28px}
 .messages-sidebar{min-width:0;border:1px solid hsl(var(--border));background:hsl(var(--card));}
 .messages-new{display:grid;gap:7px;padding:13px;border-bottom:1px solid hsl(var(--border));font-size:11px;color:hsl(var(--muted-foreground))}
-.messages-new select{min-width:0;height:34px;border:1px solid hsl(var(--border));background:hsl(var(--background));color:hsl(var(--foreground));padding:0 8px;font-size:12px}
 .messages-list{max-height:58vh;overflow:auto}
 .messages-thread{display:grid;gap:5px;width:100%;border-bottom:1px solid hsl(var(--border));padding:12px 13px;text-align:left}
 .messages-thread:hover,.messages-thread.is-active{background:hsl(var(--secondary))}

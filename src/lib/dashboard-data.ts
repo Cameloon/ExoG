@@ -177,6 +177,9 @@ export interface Duty {
   id: string;
   title: string;
   caseId?: string;
+  referenceType?: "animal" | "record" | "enclosure" | "contact";
+  referenceId?: string;
+  referenceLabel?: string;
   due: string; // human readable
   dueIso: string; // for sorting
   priority: DutyPriority;

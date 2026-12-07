@@ -11,6 +11,7 @@ import { useWorkspace, managesAnimal, type WorkspaceAnimal } from "./useWorkspac
 import { useWorkspaceSelection } from "./useWorkspaceSelection";
 import { WorkspaceNavigationGuardContext } from "./navigation-guard";
 import { WorkspaceLink as Link } from "./WorkspaceLink";
+import { WorkspaceSelect } from "./WorkspaceSelect";
 import { DeskHousing, DeskAuthority } from "./AnimalRecordParts";
 import { TodayOverview, DocumentStation } from "./WorkspaceSections";
 import { CaseFiles } from "./CaseFiles";
@@ -221,12 +222,12 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
           </label>
           <label>
             <span className="sr-only">Tierauswahl filtern</span>
-            <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <WorkspaceSelect value={filter} onChange={setFilter}>
               <option value="all">Alle Tiere · {data.animals.length}</option>
               <option value="owned">In meiner Pflege · {own.length}</option>
               <option value="review">Offene Aktenhinweise</option>
               <option value="unassigned">Ohne Anlage · {unassigned.length}</option>
-            </select>
+            </WorkspaceSelect>
           </label>
         </div>
         <div className="wb-layout">
@@ -288,10 +289,8 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
                     ))}
                 </section>
               )}
-            {area !== "care" && <div className="wb-index-footer">
-              {(data.auth.isSentinel || data.auth.isEinrichtung) && <Link to="/workspace/placements">Vermittlung & Übernahmen</Link>}
-              {data.auth.isExpert && <Link to="/workspace/identification">Bestimmungshilfe</Link>}
-              <Link to="/workspace/wards/advanced">Weitere Tiere & Spezialverwaltung</Link>
+            {area !== "care" && data.auth.isExpert && <div className="wb-index-footer">
+              <Link to="/workspace/identification">Bestimmungshilfe</Link>
             </div>}
           </aside>
           <div className="wb-main">

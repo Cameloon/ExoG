@@ -10,6 +10,7 @@ import { CARE_METRIC_RANGES, RATIONALE_RULES, careMetricsFromFields, validateRat
 import type { CareLog } from "@/lib/dashboard-data";
 import type { WorkspaceAnimal } from "./useWorkspaceData";
 import { toast } from "@/hooks/use-toast";
+import { WorkspaceSelect } from "./WorkspaceSelect";
 
 type CareDraft = CareMetricFields & { type: CareLog["type"]; note: string; rationale: string; water: boolean };
 const emptyDraft: CareDraft = {
@@ -87,10 +88,10 @@ export function DeskCareEntry({ animal, author, onSaved }: { animal: WorkspaceAn
         {type === "Klima" && <>{field("tempC", "Temperatur (°C)", "z. B. 28.5")}{field("humidity", "Luftfeuchte (%)", "z. B. 70")}</>}
       </div>
       {type === "Beobachtung" && <div className="mt-4"><label htmlFor={`${id}-behavior`} className="text-xs text-muted-foreground">Verhalten (optional)</label>
-        <select id={`${id}-behavior`} className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm" value={draft.behavior}
-          onChange={e => change({ behavior: e.target.value as CareDraft["behavior"] })}>
+        <WorkspaceSelect id={`${id}-behavior`} className="mt-2" value={draft.behavior}
+          onChange={value => change({ behavior: value as CareDraft["behavior"] })}>
           <option value="">Bitte wählen</option>{["ruhig", "aktiv", "aggressiv", "apathisch", "stressbereit"].map(value => <option key={value}>{value}</option>)}
-        </select></div>}
+        </WorkspaceSelect></div>}
       <div className="mt-5"><label htmlFor={`${id}-note`} className="text-sm font-medium">{water && type === "Reinigung" ? "Wasserversorgung" : "Beobachtung / Notiz"} *</label>
         <Textarea id={`${id}-note`} value={draft.note} onChange={e => change({ note: e.target.value })} placeholder="Werte, Auffälligkeiten, Sichtkontakt…" className="mt-2 min-h-24" required /></div>
       <div className="mt-4"><label htmlFor={`${id}-reason`} className="text-sm font-medium">Details & Begründung *</label>

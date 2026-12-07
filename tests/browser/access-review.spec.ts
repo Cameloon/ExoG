@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { setup } from "./fixtures";
+import { setup, chooseOption } from "./fixtures";
 
 test("admin starts at application review and opens details as a mobile screen", async ({
   page,
@@ -35,8 +35,8 @@ test("admin explicitly selects expert qualification when reviewing", async ({ pa
   const calls = await setup(page, "admin");
   await page.goto("/admin");
   await page.getByText("Test Person", { exact: true }).first().click();
-  await expect(page.getByLabel("Freigegebene Qualifikationsstufe")).toHaveValue("S4");
-  await page.getByLabel("Freigegebene Qualifikationsstufe").selectOption("S3");
+  await expect(page.getByLabel("Freigegebene Qualifikationsstufe")).toHaveText(/^S4/);
+  await chooseOption(page.getByLabel("Freigegebene Qualifikationsstufe"), /^S3/);
   page.on("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: /Freigeben|Genehmigen|Approve/i }).click();
   await expect
@@ -61,7 +61,7 @@ test("S4 expert can find identification requests and submit a vote", async ({ pa
   await page.getByRole("button", { name: "Bestimmungshilfe", exact: true }).click();
   await expect(page.getByText("Unbekannte Agame", { exact: true })).toBeVisible();
   await page.getByLabel("Wiss. Name", { exact: true }).fill("Pogona vitticeps");
-  await page.getByLabel("Sicherheit des Gutachtens").selectOption("hoch");
+  await chooseOption(page.getByLabel("Sicherheit des Gutachtens"), "Sicherheit: hoch");
   await page.getByRole("button", { name: "Gutachten abgeben" }).click();
   await expect
     .poll(() => calls.find((c) => c.path === "identification_votes" && c.method === "POST")?.body)

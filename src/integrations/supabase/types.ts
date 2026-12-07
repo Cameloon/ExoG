@@ -152,6 +152,9 @@ export type Database = {
           id: string
           owner_id: string
           case_code: string | null
+          reference_type: "animal" | "record" | "enclosure" | "contact" | null
+          reference_id: string | null
+          reference_label: string | null
           title: string
           category: string
           priority: string
@@ -163,6 +166,9 @@ export type Database = {
           id?: string
           owner_id: string
           case_code?: string | null
+          reference_type?: "animal" | "record" | "enclosure" | "contact" | null
+          reference_id?: string | null
+          reference_label?: string | null
           title: string
           category?: string
           priority?: string
@@ -174,6 +180,9 @@ export type Database = {
           id?: string
           owner_id?: string
           case_code?: string | null
+          reference_type?: "animal" | "record" | "enclosure" | "contact" | null
+          reference_id?: string | null
+          reference_label?: string | null
           title?: string
           category?: string
           priority?: string

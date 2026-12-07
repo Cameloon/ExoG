@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Navigate } from "react-router-dom";
 import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
+import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 import { useTranslation } from "react-i18next";
 import { useAuth as useClerkAuth } from "@clerk/clerk-react";
 import { useExternalSupabase } from "@/integrations/external/supabase";
@@ -503,18 +504,18 @@ const Admin = () => {
               placeholder="user_…"
               className="w-64 font-mono text-xs"
             />
-            <select
+            <WorkspaceSelect
               aria-label="Rolle"
               value={roleRole}
-              onChange={(e) => setRoleRole(e.target.value)}
-              className="h-10 border border-border bg-background px-3 text-sm"
+              onChange={setRoleRole}
+              className="h-10"
             >
               <option value="behoerde">behoerde</option>
               <option value="einrichtung">einrichtung</option>
               <option value="sentinel">sentinel</option>
               <option value="admin">admin</option>
               <option value="user">user (Zurücksetzen)</option>
-            </select>
+            </WorkspaceSelect>
             {roleRole === "behoerde" && (
               <Input
                 aria-label="Zuständigkeitsregion"
@@ -714,9 +715,9 @@ const Admin = () => {
 
                 <div className="mt-6">
                   <label htmlFor="review-tier" className="font-mono text-xs">Freigegebene Qualifikationsstufe</label>
-                  <select id="review-tier" className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm" value={tier} disabled={busy} onChange={(e) => setTier(e.target.value)}>
+                  <WorkspaceSelect id="review-tier" className="mt-2" value={tier} disabled={busy} onChange={setTier}>
                     <option value="S1">S1 · Einstieg</option><option value="S2">S2 · Erfahren</option><option value="S3">S3 · Spezialisiert</option><option value="S4">S4 · Experte (Bestimmungsgutachten)</option>
-                  </select>
+                  </WorkspaceSelect>
                   <p className="mt-2 text-xs text-muted-foreground">Stufe anhand der geprüften Nachweise wählen. Sie wird zusammen mit der Entscheidung gespeichert.</p>
                 </div>
                 <div className="mt-6 flex flex-wrap gap-2">

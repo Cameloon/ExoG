@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { sniffImage, uploadId } from "@/lib/uploads";
 import { RegionSelect } from "@/components/RegionSelect";
+import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 import { BUNDESLAENDER } from "@/lib/germanRegions";
 import { Plus, X, ImagePlus, PawPrint, MapPin } from "lucide-react";
 
@@ -242,7 +243,7 @@ export const WardManager = ({ shelterId }: { shelterId: string | null }) => {
           <Field label="Case-Code" required value={form.case_code} onChange={(v) => update("case_code", v)} placeholder="WARD-2026-001" />
           <Field label="Bezeichnung" required value={form.common_name} onChange={(v) => update("common_name", v)} placeholder="Bartagame, weiblich" />
           <div><SpeciesInput onBusyChange={setSpeciesBusy} value={form.scientific_name} onChange={(v) => update("scientific_name", v)} onListingChange={(v) => update("cites_listing", v)} /><p className="mt-2 text-xs text-muted-foreground">{protectionStatus(form.cites_listing).label}</p></div>
-          <div><Label htmlFor="shelter-intake">Aufnahmegrund · Verpflichtend</Label><select id="shelter-intake" required className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm" value={form.intake_type} onChange={(e) => update("intake_type", intakeType(e.target.value))}>{Object.entries(INTAKE_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+          <div><Label htmlFor="shelter-intake">Aufnahmegrund · Verpflichtend</Label><WorkspaceSelect id="shelter-intake" required className="mt-2" value={form.intake_type} onChange={(value) => update("intake_type", intakeType(value))}>{Object.entries(INTAKE_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</WorkspaceSelect></div>
           <Field label="Geschlecht" value={form.sex} onChange={(v) => update("sex", v)} placeholder="weiblich / männlich / unbekannt" />
           <Field label="Alter (geschätzt)" value={form.age_estimate} onChange={(v) => update("age_estimate", v)} placeholder="ca. 6 Jahre" />
           <Field label="Größe / Gewicht" value={form.size_estimate} onChange={(v) => update("size_estimate", v)} placeholder="48 cm / 420 g" />
@@ -255,15 +256,15 @@ export const WardManager = ({ shelterId }: { shelterId: string | null }) => {
 
           <div>
             <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Dringlichkeit</Label>
-            <select
+            <WorkspaceSelect
               value={form.urgency}
-              onChange={(e) => update("urgency", e.target.value)}
-              className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm"
+              onChange={(value) => update("urgency", value)}
+              className="mt-2"
             >
               <option value="standard">Standard</option>
               <option value="urgent">Erhöht</option>
               <option value="critical">Kritisch</option>
-            </select>
+            </WorkspaceSelect>
           </div>
 
           <TextField label="Hintergrund / Herkunft (intern)" value={form.origin_context} onChange={(v) => update("origin_context", v)} />
@@ -314,7 +315,7 @@ export const WardManager = ({ shelterId }: { shelterId: string | null }) => {
       <h2 className="font-display text-2xl flex items-center gap-2 mt-10"><PawPrint className="h-5 w-5 text-primary" /> Tiere</h2>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <Input aria-label="Tierbestand durchsuchen" placeholder="Name, Art oder Fallnummer suchen" value={inventorySearch} onChange={e => setInventorySearch(e.target.value)} />
-        <select aria-label="Tierstatus filtern" className="h-10 border border-border bg-background px-3 text-sm" value={inventoryStatus} onChange={e => setInventoryStatus(e.target.value)}><option value="all">Alle Status</option>{Object.entries(statusLabel).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+        <WorkspaceSelect aria-label="Tierstatus filtern" className="h-10 w-auto shrink-0" value={inventoryStatus} onChange={setInventoryStatus}><option value="all">Alle Status</option>{Object.entries(statusLabel).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</WorkspaceSelect>
       </div>
       {myWards.length > 0 && !myWards.some(w => (inventoryStatus === "all" || w.status === inventoryStatus) && `${w.common_name} ${w.scientific_name ?? ""} ${w.case_code}`.toLocaleLowerCase("de").includes(inventorySearch.trim().toLocaleLowerCase("de"))) && <p role="status" className="py-6 text-sm text-muted-foreground">Keine Tiere passen zur Auswahl. Suche oder Statusfilter ändern.</p>}
       <div className="mt-4 grid gap-px bg-border md:grid-cols-2">

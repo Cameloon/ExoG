@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 import {
   FileText,
   Download,
@@ -99,17 +100,17 @@ function AttachmentsField({
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-2 border border-dashed border-border bg-background/40 p-3">
-        <select
+        <WorkspaceSelect
           aria-label="Art des Anhangs" value={pendingKind}
-          onChange={(e) => setPendingKind(e.target.value as AttachmentKind)}
-          className="h-9 border border-border bg-background px-2 font-mono text-xs"
+          onChange={(value) => setPendingKind(value as AttachmentKind)}
+          className="h-9 w-auto"
         >
           {(Object.keys(ATTACHMENT_KIND_LABEL) as AttachmentKind[]).map((k) => (
             <option key={k} value={k}>
               {ATTACHMENT_KIND_LABEL[k]}
             </option>
           ))}
-        </select>
+        </WorkspaceSelect>
         <input
           ref={inputRef}
           type="file"
@@ -155,17 +156,17 @@ function AttachmentsField({
                 />
               </div>
               <div className="flex items-center gap-2">
-                <select
+                <WorkspaceSelect
                   aria-label={`Art des Anhangs ${a.name}`} value={a.kind}
-                  onChange={(e) => updateKind(i, e.target.value as AttachmentKind)}
-                  className="h-8 border border-border bg-background px-2 font-mono text-xs"
+                  onChange={(value) => updateKind(i, value as AttachmentKind)}
+                  className="h-8 w-auto"
                 >
                   {(Object.keys(ATTACHMENT_KIND_LABEL) as AttachmentKind[]).map((k) => (
                     <option key={k} value={k}>
                       {ATTACHMENT_KIND_LABEL[k]}
                     </option>
                   ))}
-                </select>
+                </WorkspaceSelect>
                 <Button
                   type="button"
                   variant="ghost"
@@ -400,7 +401,7 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange, initialDocum
         <p className="mt-2 text-xs text-muted-foreground">Angaben bleiben nur während dieser Ansicht erhalten. Downloads werden nicht als gespeicherte Tierdokumente abgelegt oder automatisch versandt.</p>
       </div>
       {/* The workbench keeps template selection in the current animal context. */}
-      {compact && <label className="grid gap-2 border-b border-border p-4 text-sm">Dokumentvorlage<select aria-label="Dokumentvorlage" className="h-10 border border-border bg-background px-3" value={active} disabled={busy} onChange={e => { setActive(e.target.value as DocKey); setAttempted(false); }}>{[...DOC_TYPES].sort((a,b) => Number(plan.recommended.includes(b.key)) - Number(plan.recommended.includes(a.key))).map(t => <option value={t.key} key={t.key}>{t.label}{plan.recommended.includes(t.key) ? " · empfohlen" : ""}</option>)}</select></label>}
+      {compact && <label className="grid gap-2 border-b border-border p-4 text-sm">Dokumentvorlage<WorkspaceSelect aria-label="Dokumentvorlage" value={active} disabled={busy} onChange={value => { setActive(value as DocKey); setAttempted(false); }}>{[...DOC_TYPES].sort((a,b) => Number(plan.recommended.includes(b.key)) - Number(plan.recommended.includes(a.key))).map(t => <option value={t.key} key={t.key}>{t.label}{plan.recommended.includes(t.key) ? " · empfohlen" : ""}</option>)}</WorkspaceSelect></label>}
       <div hidden={compact} className={inWorkspace ? "workspace-document-choices" : "flex flex-wrap gap-px bg-border"}>
         {[...DOC_TYPES].sort((a, b) => Number(plan.recommended.includes(b.key)) - Number(plan.recommended.includes(a.key))).map((t) => {
           const Icon = t.icon;
@@ -810,9 +811,9 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange, initialDocum
         {/* CITES */}
         {active === "cites" && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Field label="Stand der Herkunftsnachweise"><select className={inputCls + " w-full"} value={cites.certificateStatus} onChange={(e) => setCites({ ...cites, certificateStatus: e.target.value })}>
+            <Field label="Stand der Herkunftsnachweise"><WorkspaceSelect className={inputCls + " w-full"} value={cites.certificateStatus} onChange={(value) => setCites({ ...cites, certificateStatus: value })}>
               <option value="unknown">Noch ungeklärt</option><option value="available">Bescheinigung liegt vor</option><option value="missing">Bescheinigung fehlt / Anwendbarkeit zu prüfen</option>
-            </select></Field>
+            </WorkspaceSelect></Field>
             {cites.certificateStatus !== "available" && <Field label="Fehlende Nachweise / weiterer Klärungsbedarf"><Textarea className={textareaCls} value={cites.missingEvidence} onChange={(e) => setCites({ ...cites, missingEvidence: e.target.value })} placeholder="Was fehlt und wer klärt es?" /></Field>}
             <Field label="CITES-Bescheinigung Nr.">
               <Input
@@ -850,7 +851,7 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange, initialDocum
               />
             </Field>
             <Field label="Marker-Typ">
-              <select value={cites.markerType} onChange={(e) => setCites({ ...cites, markerType: e.target.value })} className={inputCls + " w-full"}>{["Noch ungeklärt / keine Kennzeichnung dokumentiert", "Transponder (ISO 11784/85)", "Geschlossener Ring", "Fotodokumentation", "Andere Kennzeichnung"].map((type) => <option key={type}>{type}</option>)}</select>
+              <WorkspaceSelect value={cites.markerType} onChange={(value) => setCites({ ...cites, markerType: value })} className={inputCls + " w-full"}>{["Noch ungeklärt / keine Kennzeichnung dokumentiert", "Transponder (ISO 11784/85)", "Geschlossener Ring", "Fotodokumentation", "Andere Kennzeichnung"].map((type) => <option key={type}>{type}</option>)}</WorkspaceSelect>
             </Field>
             <Field label="Marker-ID">
               <Input

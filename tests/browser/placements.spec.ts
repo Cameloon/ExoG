@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { ward, phaseWards, transferredWard, setup } from "./fixtures";
+import { ward, phaseWards, transferredWard, setup, chooseOption } from "./fixtures";
 
 test("sentinel browses the adoption place, expresses and withdraws interest", async ({ page }) => {
   const calls = await setup(page, "sentinel", "", [], [], phaseWards);
@@ -66,7 +66,7 @@ test("shelter assigns an animal directly to a sentinel from its record", async (
     page.getByRole("heading", { name: "Vermittlung & Pflegestelle", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Im eigenen Bestand", { exact: true })).toBeVisible();
-  await page.getByLabel("Sentinel zuweisen (optional)", { exact: true }).selectOption("other");
+  await chooseOption(page.getByLabel("Sentinel zuweisen (optional)", { exact: true }), /Sentinel Potsdam/);
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Tier zuweisen", exact: true }).click();
   await expect

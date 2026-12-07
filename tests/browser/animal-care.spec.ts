@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { ward, phaseWards, setup } from "./fixtures";
+import { ward, phaseWards, setup, chooseOption } from "./fixtures";
 
 test("advanced animal changes refresh the native record and document recommendations", async ({
   page,
@@ -23,8 +23,8 @@ test("advanced animal changes refresh the native record and document recommendat
   await page.getByRole("link", { name: "Weitere Tiere & Spezialverwaltung" }).click();
   await expect(page).toHaveURL(/\/workspace\/wards\/advanced$/);
 
-  await page.getByLabel("Ward-Status ändern").selectOption("placed");
-  await expect(page.getByLabel("Ward-Status ändern")).toHaveValue("placed");
+  await chooseOption(page.getByLabel("Ward-Status ändern"), "Vermittelt");
+  await expect(page.getByLabel("Ward-Status ändern")).toHaveText(/Vermittelt/);
   await expect
     .poll(() =>
       calls.some(
@@ -36,7 +36,7 @@ test("advanced animal changes refresh the native record and document recommendat
     )
     .toBe(true);
   await page.getByRole("button", { name: "Test-Bartagame bearbeiten", exact: true }).click();
-  await page.getByLabel("Quarantäne-Status", { exact: true }).selectOption("in_quarantine");
+  await chooseOption(page.getByLabel("Quarantäne-Status", { exact: true }), "In Quarantäne");
   await page.getByRole("button", { name: "Änderungen speichern", exact: true }).click();
   await expect(page.getByLabel("Quarantäne-Status", { exact: true })).toHaveCount(0);
   await expect
@@ -180,7 +180,7 @@ test("native workspace connects daily work, inventory, animal record and care", 
   await expect(page.getByRole("heading", { name: /Offene Prüfungen/ })).toBeVisible();
   await expect(page.getByText("Quarantänestatus dokumentieren", { exact: true })).toBeVisible();
   await page.screenshot({ path: ".impeccable/review/native-record-desktop.png", fullPage: true });
-  await page.getByText("Pflege, Verlauf & Aufgaben", { exact: true }).click();
+  await page.getByRole("link", { name: "Pflege & Medizin" }).click();
   const recordUrl = page.url();
   await page.getByRole("button", { name: "Fütterung", exact: true }).click();
   await page.getByLabel("Futterart").fill("Heuschrecken");
@@ -213,7 +213,7 @@ test("native workspace intake persists a complete animal and opens its record", 
   await expect(page.getByRole("heading", { name: "Tier aufnehmen", exact: true })).toBeVisible();
   await page.getByLabel("Fallnummer", { exact: false }).fill("WARD-NEW");
   await page.getByLabel("Bezeichnung", { exact: false }).fill("Neue Bartagame");
-  await page.getByLabel("Aufnahmegrund", { exact: false }).selectOption("surrendered");
+  await chooseOption(page.getByLabel("Aufnahmegrund", { exact: false }), /Abgabe durch Halter:in/);
   await page
     .getByLabel("Vorgeschichte & Verhalten", { exact: false })
     .fill("Abgabe wegen Umzug, frisst regelmäßig.");
@@ -251,32 +251,53 @@ test("integrated workspace keeps edits, tasks and document drafts in the animal 
   ).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/workspace/wards");
   expect(calls.some((c) => c.path === "ward_listings" && c.method === "PATCH")).toBeTruthy();
-  await page.getByText("Pflege, Verlauf & Aufgaben", { exact: true }).click();
+  await expect(page.getByRole("group", { name: "Nachweise zur Tierakte" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pflegeeintrag speichern" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Pflege & Medizin" }).click();
   const tasks = page.getByRole("region", { name: "Aufgaben für dieses Tier" });
   await tasks.getByRole("button", { name: "Aufgabe", exact: true }).click();
-  await expect(tasks.getByLabel("Tier", { exact: true })).toHaveValue("WARD-TEST");
+  await expect(tasks.getByLabel("Tier", { exact: true })).toContainText("Bartagame");
   await tasks.getByLabel("Aufgabe *", { exact: true }).fill("Befund nachfordern");
-  await tasks.getByRole("combobox", { name: /Kategorie/ }).selectOption("Medizin");
-  await tasks.getByLabel("Tier", { exact: true }).selectOption("WARD-REVIEW");
-  await tasks.getByRole("button", { name: "Aufgabe", exact: true }).click();
-  await tasks.getByRole("button", { name: "Aufgabe", exact: true }).click();
-  await expect(tasks.getByLabel("Tier", { exact: true })).toHaveValue("WARD-REVIEW");
-  await expect(tasks.getByRole("combobox", { name: /Kategorie/ })).toHaveValue("Medizin");
-  page.once("dialog", (d) => d.dismiss());
-  await page.locator(".wb-animal").filter({ hasText: "Test-Chamäleon" }).click();
-  await expect(tasks.getByLabel("Aufgabe *", { exact: true })).toHaveValue("Befund nachfordern");
-  await tasks.getByLabel("Aufgabe *", { exact: true }).fill("Befund nachfordern");
+  await chooseOption(tasks.getByRole("combobox", { name: /Kategorie/ }), "Medizin");
   await tasks.getByRole("button", { name: "Aufgabe speichern", exact: true }).click();
-  await page.getByRole("link", { name: "Dokumente", exact: true }).click();
-  await expect(page.getByLabel("Tier für Dokumente")).toHaveValue(ward.id);
+  await page.getByRole("link", { name: "Tierakte öffnen" }).click();
+  await page.getByRole("group", { name: "Nachweise zur Tierakte" }).getByRole("button", { name: "Dokumente" }).click();
+  await page.getByRole("button", { name: "Dokumente", exact: true }).last().click();
+  await expect(page.getByRole("dialog", { name: /Dokumente/ })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /Dokumente/ })).toContainText("noch keine Dokumente archiviert");
+  await page.getByRole("button", { name: "Schließen" }).click();
+  await page.getByRole("link", { name: "Verwaltung & Berichte" }).click();
   await page.locator(".legacy-documents > summary").click();
-  await page.getByLabel("Dokumentvorlage", { exact: true }).selectOption("report");
+  await chooseOption(page.getByLabel("Dokumentvorlage", { exact: true }), /Behörden-Statusbericht/);
   await page.getByLabel("Empfangende Behörde", { exact: false }).fill("Amt Test");
-  await page.getByLabel("Dokumentvorlage", { exact: true }).selectOption("intake");
-  await page.getByLabel("Dokumentvorlage", { exact: true }).selectOption("report");
+  await chooseOption(page.getByLabel("Dokumentvorlage", { exact: true }), /Aufnahme \/ Abgabe/);
+  await chooseOption(page.getByLabel("Dokumentvorlage", { exact: true }), /Behörden-Statusbericht/);
   await expect(page.getByLabel("Empfangende Behörde", { exact: false })).toHaveValue("Amt Test");
   await page.locator(".legacy-documents > summary").click();
   page.once("dialog", (d) => d.dismiss());
-  await page.getByLabel("Tier für Dokumente").selectOption(phaseWards[0].id);
-  await expect(page.getByLabel("Tier für Dokumente")).toHaveValue(ward.id);
+  await chooseOption(page.getByLabel("Tier für Dokumente"), /WARD-REVIEW/);
+  await expect(page.getByLabel("Tier für Dokumente")).toContainText("WARD-TEST");
+});
+
+test("animal documents open their archived content inside the record", async ({ page }) => {
+  await setup(page, "einrichtung");
+  await page.route("**/document_archive?*", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify([{
+      id: "doc-record", root_id: "root-record", owner_id: "user_test", template_id: "tier-stammblatt",
+      title: "Stammblatt Bartagame", scope: "animal", status: "draft", version: 1,
+      ward_id: ward.id, case_file_id: null, animal_ids: [ward.id], reference: "WARD-TEST",
+      recipient: null, legal_basis: null, supersedes_id: null, created_at: "2026-11-19T12:00:00Z",
+      data: { values: { localId: "WARD-TEST", notes: "Kontrolle dokumentiert" } },
+    }]),
+  }));
+  await page.goto("/workspace/wards");
+  await page.getByRole("group", { name: "Nachweise zur Tierakte" }).getByRole("button", { name: "Dokumente" }).click();
+  await page.getByRole("button", { name: "Dokumente", exact: true }).last().click();
+  const dialog = page.getByRole("dialog", { name: /Dokumente/ });
+  await expect(dialog).toContainText("Stammblatt Bartagame");
+  await expect(dialog).toContainText("Lokale Tier-ID / Behörden-ID");
+  await expect(dialog).toContainText("Kontrolle dokumentiert");
+  await expect(page).toHaveURL(/\/workspace\/wards$/);
 });

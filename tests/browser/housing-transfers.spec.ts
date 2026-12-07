@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { ward, setup } from "./fixtures";
+import { ward, setup, chooseOption } from "./fixtures";
 
 test("staff directory exposes nationwide candidates", async ({ page }) => {
   await setup(page, "einrichtung");
@@ -98,13 +98,14 @@ test("authority triage sends a request instead of transferring the ward immediat
   await page.goto("/behoerde");
   await page.locator("button").filter({ hasText: "Test-Bartagame" }).first().click();
   const sentinelSelect = page.getByRole("combobox", { name: "Sentinel anfragen" });
-  await expect(sentinelSelect.locator('option[value="user_test"]')).toHaveCount(1, {
-    timeout: 10_000,
-  });
-  await expect(sentinelSelect.locator('option[value="other"]')).toHaveCount(0);
-  await page.getByRole("combobox", { name: "Suchradius" }).selectOption("50");
-  await expect(sentinelSelect.locator('option[value="other"]')).toHaveCount(1);
-  await sentinelSelect.selectOption("user_test");
+  await sentinelSelect.click();
+  await expect(page.getByRole("option", { name: /Test Person/ })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("option", { name: /Sentinel Potsdam/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await chooseOption(page.getByRole("combobox", { name: "Suchradius" }), "50 km");
+  await sentinelSelect.click();
+  await expect(page.getByRole("option", { name: /Sentinel Potsdam/ })).toHaveCount(1);
+  await page.getByRole("option", { name: /Test Person/ }).click();
   await page.getByRole("button", { name: "Anfrage senden" }).click();
   await expect
     .poll(
@@ -132,8 +133,11 @@ test("native workspace housing saves assignments and excludes unavailable enclos
     { id: "R-1", type: "Terrarium-Trocken", sizeCm: "100 × 60 × 60", status: "reinigung" },
   ]);
   await page.goto("/workspace/housing");
-  await expect(page.getByLabel("Anlage für WARD-TEST").locator("option")).toHaveCount(2);
-  await page.getByLabel("Anlage für WARD-TEST").selectOption("Q-1");
+  const assign = page.getByLabel("Anlage für WARD-TEST");
+  await assign.click();
+  await expect(page.getByRole("option", { name: /Q-1 · Quarantäne/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /R-1/ })).toHaveCount(0);
+  await page.getByRole("option", { name: /Q-1 · Quarantäne/ }).click();
   await expect(page.getByText("Alle eigenen Tiere sind zugeordnet.")).toBeVisible();
   expect(calls.find((c) => c.path === "profiles" && c.method === "PATCH")?.body).toMatchObject({
     enclosures: expect.arrayContaining([
@@ -142,7 +146,29 @@ test("native workspace housing saves assignments and excludes unavailable enclos
   });
   await page.getByRole("button", { name: "Anlage anlegen", exact: true }).click();
   await page.getByLabel("Kürzel", { exact: true }).fill("Q-1");
-  await page.getByLabel("Maße in cm").fill("100 × 60 × 60");
+  await chooseOption(page.getByLabel("Maße in cm"), "100 × 60 × 60");
   await page.getByRole("button", { name: "Anlage speichern", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("eindeutiges Anlagenkürzel");
+});
+
+test("native workspace housing saves a custom enclosure size", async ({ page }) => {
+  const calls = await setup(page, "einrichtung");
+  await page.goto("/workspace/housing");
+  await page.getByRole("button", { name: "Anlage anlegen", exact: true }).click();
+  const size = page.getByLabel("Maße in cm");
+  await size.click();
+  await expect(page.getByRole("option").first()).toHaveText("Eigene Eingabe");
+  await page.getByRole("option", { name: "120 × 60 × 60" }).click();
+  await expect(page.getByLabel("Eigene Maße (Länge x Breite x Höhe)")).toHaveCount(0);
+  await chooseOption(size, "Eigene Eingabe");
+  await page.getByLabel("Kürzel", { exact: true }).fill("CUSTOM-1");
+  await page.getByLabel("Eigene Maße (Länge x Breite x Höhe)").fill("90x45x45");
+  await page.getByRole("button", { name: "Anlage speichern", exact: true }).click();
+  await expect
+    .poll(() => calls.find((call) => call.path === "profiles" && call.method === "PATCH")?.body)
+    .toMatchObject({
+      enclosures: expect.arrayContaining([
+        expect.objectContaining({ id: "CUSTOM-1", sizeCm: "90x45x45" }),
+      ]),
+    });
 });

@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { SpeciesInput } from "@/components/SpeciesInput";
+import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 import { CheckCircle2, Sparkles } from "lucide-react";
 
 type IdRequest = {
@@ -160,15 +161,15 @@ export const IdentificationQueue = () => {
                       onChange={(v) => setDraft((p) => ({ ...p, [r.id]: { species: v, listing: p[r.id]?.listing ?? "", confidence: p[r.id]?.confidence ?? "mittel", note: p[r.id]?.note ?? "" } }))}
                       onListingChange={(l) => setDraft((p) => ({ ...p, [r.id]: { species: p[r.id]?.species ?? "", listing: l, confidence: p[r.id]?.confidence ?? "mittel", note: p[r.id]?.note ?? "" } }))}
                     />
-                    <select aria-label="Sicherheit des Gutachtens"
+                    <WorkspaceSelect aria-label="Sicherheit des Gutachtens"
                       value={d?.confidence ?? "mittel"}
-                      onChange={(e) => setDraft((p) => ({ ...p, [r.id]: { species: p[r.id]?.species ?? "", listing: p[r.id]?.listing ?? "", confidence: e.target.value, note: p[r.id]?.note ?? "" } }))}
-                      className="mt-2 h-10 self-end border border-border bg-background px-2 text-sm"
+                      onChange={(value) => setDraft((p) => ({ ...p, [r.id]: { species: p[r.id]?.species ?? "", listing: p[r.id]?.listing ?? "", confidence: value, note: p[r.id]?.note ?? "" } }))}
+                      className="mt-2 self-end"
                     >
                       <option value="hoch">Sicherheit: hoch</option>
                       <option value="mittel">Sicherheit: mittel</option>
                       <option value="niedrig">Sicherheit: niedrig</option>
-                    </select>
+                    </WorkspaceSelect>
                     <Button size="sm" className="self-end" disabled={submitting === r.id || !d?.species.trim()} onClick={() => submitVote(r.id)}>
                       {submitting === r.id ? "Speichere …" : "Gutachten abgeben"}
                     </Button>

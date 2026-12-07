@@ -2,6 +2,7 @@ import { INTAKE_TYPES, intakeType, protectionStatus } from "@/lib/animal-workflo
 import { AppFeedback } from "@/components/AppFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
+import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 import { useWorkspaceNavigate } from "@/hooks/useWorkspaceNavigate";
 import { useExternalSupabase } from "@/integrations/external/supabase";
 import { useAuth } from "@/hooks/auth-context";
@@ -299,7 +300,7 @@ const BehoerdeVerwaltung = () => {
                   onListingChange={(l) => setWf((p) => ({ ...p, cites_listing: l }))}
                 />
               </div>
-              <div><Label htmlFor="authority-intake">Aufnahmegrund · Verpflichtend</Label><select id="authority-intake" required value={intake} onChange={(e) => setIntake(intakeType(e.target.value))} className="mt-1 h-10 w-full border border-border bg-background px-3 text-sm">{Object.entries(INTAKE_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+              <div><Label htmlFor="authority-intake">Aufnahmegrund · Verpflichtend</Label><WorkspaceSelect id="authority-intake" required value={intake} onChange={(value) => setIntake(intakeType(value))} className="mt-1">{Object.entries(INTAKE_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</WorkspaceSelect></div>
               <p className="self-center text-sm text-muted-foreground">{protectionStatus(wf.cites_listing).label} · wird in die Tierakte übernommen.</p>
               <div className="md:col-span-2">
                 <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Hintergrund *</Label>

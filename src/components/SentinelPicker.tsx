@@ -4,6 +4,7 @@ import { fetchSentinelPage, type NetworkSentinel } from "@/lib/sentinel-director
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 
 export function SentinelPicker({ value, onChange, disabled }: { value: string; onChange: (id: string) => void; disabled?: boolean }) {
   const client = useExternalSupabase();
@@ -29,12 +30,12 @@ export function SentinelPicker({ value, onChange, disabled }: { value: string; o
     <Label htmlFor={`${id}-search`}>Sentinel suchen</Label>
     <Input id={`${id}-search`} type="search" value={search} disabled={disabled} placeholder="Name, Art oder Ort" onChange={(e) => { setSearch(e.target.value); setAfter(undefined); }} />
     <Label htmlFor={id}>Sentinel zuweisen (optional)</Label>
-    <select id={id} className="h-10 w-full min-w-0 border border-border bg-background px-3 text-sm" disabled={disabled || busy || error}
-      value={value} onChange={(e) => { setSelected(rows.find((s) => s.user_id === e.target.value) ?? null); onChange(e.target.value); }}>
+    <WorkspaceSelect id={id} disabled={disabled || busy || error}
+      value={value} onChange={(id) => { setSelected(rows.find((s) => s.user_id === id) ?? null); onChange(id); }}>
       <option value="">Zuweisung unverändert lassen</option>
       {selected && !rows.some((s) => s.user_id === selected.user_id) && <option value={selected.user_id}>{selected.full_name} · {selected.region}</option>}
       {rows.map((s) => <option key={s.user_id} value={s.user_id}>{s.full_name} · {s.region} · {s.species_focus ?? s.tier}</option>)}
-    </select>
+    </WorkspaceSelect>
     <p role="status" className="text-xs text-muted-foreground">{busy ? "Suche Sentinels …" : error ? "Suche nicht verfügbar." : rows.length ? "Freigegebene Sentinels aus dem gesamten Bundesgebiet." : "Keine passenden Sentinels gefunden. Suche ändern oder leer lassen."}</p>
     {error && <Button type="button" variant="outline" size="sm" onClick={() => setRevision((v) => v + 1)}>Suche erneut versuchen</Button>}
     <div className="flex flex-wrap gap-2">

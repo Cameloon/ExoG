@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AppFeedback } from "@/components/AppFeedback";
 import { LoadingSnake } from "@/components/ui/loading-snake";
 import { useWorkspaceDraft } from "./useWorkspaceDraft";
+import { WorkspaceSelect } from "./WorkspaceSelect";
 import "./messages.css";
 
 const roleLabel: Record<string, string> = { sentinel: "Pflegestelle", behoerde: "Behörde", admin: "Administration" };
@@ -113,11 +114,11 @@ export default function WorkspaceMessages() {
     {loadError ? <AppFeedback title="Nachrichten nicht verfügbar" message={loadError} onRetry={() => setRetry((value) => value + 1)} /> : <div className="messages-layout">
       <section className="messages-sidebar" aria-label="Unterhaltungen">
         <label className="messages-new">Neue Nachricht an
-          <select value={activeId ?? ""} onChange={(event) => { if (!openThread(event.target.value)) event.target.value = activeId ?? ""; }}>
+          <WorkspaceSelect value={activeId ?? ""} onChange={(value) => { openThread(value); }}>
             <option value="">Kontakt wählen …</option>
             {contacts.map((contact) => <option key={contact.user_id} value={contact.user_id}>{contact.display_name} · {roleLabel[contact.role] ?? contact.role}</option>)}
             {activeId && !contactsById.has(activeId) && <option value={activeId}>{activeId}</option>}
-          </select>
+          </WorkspaceSelect>
         </label>
         {loading ? <LoadingSnake compact label="Nachrichten laden" /> : threads.length ? <div className="messages-list">
           {threads.map((thread) => {

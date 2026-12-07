@@ -12,6 +12,7 @@ import { AppFeedback } from "@/components/AppFeedback";
 import { LoadingSnake } from "@/components/ui/loading-snake";
 import { toast } from "@/hooks/use-toast";
 import { WorkspaceLink as Link } from "./WorkspaceLink";
+import { WorkspaceSelect } from "./WorkspaceSelect";
 import { useWorkspace, type WorkspaceData } from "./useWorkspaceData";
 import { useWorkspaceDraft } from "./useWorkspaceDraft";
 import "./desk.css";
@@ -68,7 +69,7 @@ export function AvailableAnimals({ data }: { data: WorkspaceData }) {
     finally { setBusy(false); }
   };
   return <section className="desk-section"><div className="desk-section-title"><h2>Tiere zur Übernahme</h2><span className="desk-muted">{wards.length} verfügbar</span></div>
-    <div className="desk-toolbar"><label>Tier suchen<Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Name, Art oder Fallnummer" /></label><label>Region<select value={region} onChange={e => setRegion(e.target.value)}><option value="">Alle Regionen</option>{regions.map(r => <option key={r}>{r}</option>)}</select></label></div>
+    <div className="desk-toolbar"><label>Tier suchen<Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Name, Art oder Fallnummer" /></label><label>Region<WorkspaceSelect value={region} onChange={setRegion}><option value="">Alle Regionen</option>{regions.map(r => <option key={r}>{r}</option>)}</WorkspaceSelect></label></div>
     {error ? <AppFeedback title="Tiere nicht geladen" message="Bitte erneut versuchen." onRetry={() => setRetry(r => r + 1)} /> : loading ? <LoadingSnake compact label="Verfügbare Tiere laden" /> : !wards.length ? <div className="desk-empty"><h2>Keine verfügbaren Tiere</h2><p>Aktuell werden keine Tiere zur Übernahme angeboten. Neue Angebote erscheinen hier, sobald eine Einrichtung sie freigibt.</p></div> : wards.map(w => {
       const mine = myByWard.get(w.id);
       const active = mine && ["open", "shortlisted"].includes(mine.status);

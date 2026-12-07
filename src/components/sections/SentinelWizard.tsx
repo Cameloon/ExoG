@@ -13,6 +13,7 @@ import { useUser, useAuth as useClerkAuth } from "@clerk/clerk-react";
 import { EXTERNAL_CONFIG } from "@/config/external";
 import { useAuth } from "@/hooks/auth-context";
 import { RegionSelect } from "@/components/RegionSelect";
+import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 import { BUNDESLAENDER } from "@/lib/germanRegions";
 import { HABITAT_CATEGORIES, parseCapacity, totalCapacity } from "@/lib/habitats";
 import { ENCLOSURE_STATUSES, ENCLOSURE_TYPES } from "@/lib/enclosures";
@@ -624,25 +625,27 @@ export const SentinelWizard = ({ variant = "embedded" }: { variant?: "embedded" 
                 {data.enclosures.map((enc, i) => (
                   <div key={i} className="grid grid-cols-2 gap-2 border border-border bg-background p-3 sm:grid-cols-[110px_1fr_1fr_110px_36px]">
                     <Input value={enc.id} onChange={(e) => patchEnclosure(i, { id: e.target.value })} maxLength={12} placeholder="Kürzel" className="h-9 font-mono text-xs" />
-                    <select
+                    <WorkspaceSelect
                       value={enc.type}
-                      onChange={(e) => patchEnclosure(i, { type: e.target.value as EnclosureSlot["type"] })}
-                      className="h-9 border border-border bg-background px-2 font-mono text-xs"
+                      onChange={(value) => patchEnclosure(i, { type: value as EnclosureSlot["type"] })}
+                      className="h-9"
+                      aria-label="Anlagentyp"
                     >
                       {ENCLOSURE_TYPES.map((tp) => (
                         <option key={tp} value={tp}>{tp}</option>
                       ))}
-                    </select>
+                    </WorkspaceSelect>
                     <Input value={enc.sizeCm} onChange={(e) => patchEnclosure(i, { sizeCm: e.target.value })} maxLength={40} placeholder="L×B×H in cm" className="h-9 font-mono text-xs" />
-                    <select
+                    <WorkspaceSelect
                       value={enc.status}
-                      onChange={(e) => patchEnclosure(i, { status: e.target.value as EnclosureSlot["status"] })}
-                      className="h-9 border border-border bg-background px-2 font-mono text-xs uppercase"
+                      onChange={(value) => patchEnclosure(i, { status: value as EnclosureSlot["status"] })}
+                      className="h-9"
+                      aria-label="Anlagenstatus"
                     >
                       {ENCLOSURE_STATUSES.map((s) => (
                         <option key={s} value={s}>{s}</option>
                       ))}
-                    </select>
+                    </WorkspaceSelect>
                     <button
                       type="button"
                       onClick={() => removeEnclosure(i)}

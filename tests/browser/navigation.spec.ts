@@ -122,7 +122,7 @@ test("workspace command menu opens workflows with search and keyboard", async ({
   const dialog = page.getByRole("dialog", { name: "Bereiche und Funktionen" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Funktionen suchen").fill("Vermittlung");
-  await expect(dialog.getByRole("button", { name: /Vermittlung & Adoption/ })).toHaveCount(1);
+  await expect(dialog.getByRole("button", { name: /Vermittlung & Übernahme/ })).toHaveCount(1);
   await dialog.getByLabel("Funktionen suchen").press("Enter");
   await expect(page).toHaveURL("/workspace/placements");
   await expect(dialog).toHaveCount(0);
@@ -177,6 +177,8 @@ test("opening the mobile drawer does not open a calendar preview", async ({ page
   await expect(dialog.locator(".workspace-nav-link").first()).toBeFocused();
   const day = dialog.locator(".workspace-mini-day:not(.is-empty)").first();
   await day.scrollIntoViewIfNeeded();
+  await day.click();
+  await expect(page.locator(".workspace-calendar-preview")).toHaveCount(1);
   await day.click();
   await expect(page.locator(".workspace-calendar-preview")).toHaveCount(0);
 });

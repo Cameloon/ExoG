@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { phaseWards, setup } from "./fixtures";
+import { phaseWards, setup, chooseOption } from "./fixtures";
 
 test("sidebar board replaces the global KPI strip and shows message and task counts", async ({
   page,
@@ -43,7 +43,7 @@ test("calendar colors open tasks and appointments and previews their details", a
     await tasks
       .getByLabel(kind === "Termin" ? "Termin am *" : "Fällig am *", { exact: true })
       .fill(date);
-    await tasks.getByRole("combobox", { name: /Priorität/ }).selectOption(priority);
+    await chooseOption(tasks.getByRole("combobox", { name: /Priorität/ }), priority);
     await tasks.getByRole("button", { name: `${kind} speichern` }).click();
   };
   await create("Aufgabe", "Fütterung vorbereiten", "2026-11-22T11:00", "normal");
@@ -56,7 +56,7 @@ test("calendar colors open tasks and appointments and previews their details", a
   await expect(yellow).toHaveClass(/is-high/);
   await expect(red).toHaveClass(/is-critical/);
   await yellow.hover();
-  const preview = page.getByRole("tooltip");
+  const preview = page.locator(".workspace-calendar-preview");
   await expect(preview).toHaveCount(0);
   await page.clock.runFor(300);
   await expect(preview).toHaveCount(0);
@@ -77,8 +77,8 @@ test("calendar colors open tasks and appointments and previews their details", a
       lineEndY: coords[3],
     };
   });
-  expect(connected.boxLeft - connected.calendarRight).toBeGreaterThanOrEqual(0);
-  expect(connected.boxLeft - connected.calendarRight).toBeLessThan(25);
+  expect(connected.boxLeft - connected.calendarRight).toBeGreaterThanOrEqual(24);
+  expect(connected.boxLeft - connected.calendarRight).toBeLessThan(48);
   expect(Math.abs(connected.lineEndX - connected.boxLeft)).toBeLessThan(2);
   expect(connected.lineEndY).toBeGreaterThanOrEqual(connected.boxTop);
   expect(connected.lineEndY).toBeLessThanOrEqual(connected.boxBottom);
@@ -88,6 +88,42 @@ test("calendar colors open tasks and appointments and previews their details", a
   await expect(preview).toHaveCount(0);
   await page.clock.runFor(1500);
   await expect(preview).toContainText("Keine Aufgaben und Termine");
+});
+
+test("calendar preview pins on click and creates an appointment for that day", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-11-20T10:00:00+01:00") });
+  const calls = await setup(page, "einrichtung");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/workspace");
+  const board = page.getByRole("region", { name: "Meldungen und Termine" });
+  await page.getByRole("button", { name: "Nächster Monat" }).click();
+  await expect(page.getByLabel(/Kalender Dezember 2026/)).toBeVisible();
+  await page.getByRole("button", { name: "Vorheriger Monat" }).click();
+  const calendar = page.getByLabel(/Kalender November 2026/);
+  const day = calendar.getByRole("button", { name: /25. November/ });
+  const preview = page.locator(".workspace-calendar-preview");
+  await day.click();
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveAttribute("data-pinned", "true");
+  await page.mouse.move(700, 400);
+  await page.clock.runFor(300);
+  await expect(preview).toBeVisible();
+  await preview.getByRole("button", { name: "Termin oder Aufgabe für diesen Tag anlegen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Termin eintragen" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Titel").fill("Anlagenkontrolle");
+  await dialog.getByLabel("Uhrzeit").fill("08:30");
+  await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(preview).toContainText("Anlagenkontrolle");
+  const due = await page.evaluate(() => new Date(2026, 10, 25, 8, 30).toISOString());
+  await expect.poll(() => calls.find((call) => call.path === "duties" && call.method === "POST")?.body).toMatchObject({
+    title: "Anlagenkontrolle",
+    category: "Termin",
+    due_at: due,
+  });
+  await board.getByRole("heading", { name: "Meldungen" }).click();
+  await expect(preview).toHaveCount(0);
 });
 
 test("approved sentinels read and answer internal messages", async ({ page }) => {
