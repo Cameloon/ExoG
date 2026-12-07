@@ -180,6 +180,7 @@ test("native workspace connects daily work, inventory, animal record and care", 
   await expect(page.getByRole("heading", { name: /Offene Prüfungen/ })).toBeVisible();
   await expect(page.getByText("Quarantänestatus dokumentieren", { exact: true })).toBeVisible();
   await page.screenshot({ path: ".impeccable/review/native-record-desktop.png", fullPage: true });
+  await page.getByText("Pflege, Verlauf & Aufgaben", { exact: true }).click();
   const recordUrl = page.url();
   await page.getByRole("button", { name: "Fütterung", exact: true }).click();
   await page.getByLabel("Futterart").fill("Heuschrecken");
@@ -250,6 +251,7 @@ test("integrated workspace keeps edits, tasks and document drafts in the animal 
   ).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/workspace/wards");
   expect(calls.some((c) => c.path === "ward_listings" && c.method === "PATCH")).toBeTruthy();
+  await page.getByText("Pflege, Verlauf & Aufgaben", { exact: true }).click();
   const tasks = page.getByRole("region", { name: "Aufgaben für dieses Tier" });
   await tasks.getByRole("button", { name: "Aufgabe", exact: true }).click();
   await expect(tasks.getByLabel("Tier", { exact: true })).toHaveValue("WARD-TEST");
@@ -263,17 +265,18 @@ test("integrated workspace keeps edits, tasks and document drafts in the animal 
   page.once("dialog", (d) => d.dismiss());
   await page.locator(".wb-animal").filter({ hasText: "Test-Chamäleon" }).click();
   await expect(tasks.getByLabel("Aufgabe *", { exact: true })).toHaveValue("Befund nachfordern");
-  await tasks.getByLabel("Aufgabe *", { exact: true }).fill("");
-  await page.getByRole("button", { name: "Dokument erstellen", exact: true }).click();
+  await tasks.getByLabel("Aufgabe *", { exact: true }).fill("Befund nachfordern");
+  await tasks.getByRole("button", { name: "Aufgabe speichern", exact: true }).click();
+  await page.getByRole("link", { name: "Dokumente", exact: true }).click();
+  await expect(page.getByLabel("Tier für Dokumente")).toHaveValue(ward.id);
+  await page.locator(".legacy-documents > summary").click();
   await page.getByLabel("Dokumentvorlage", { exact: true }).selectOption("report");
   await page.getByLabel("Empfangende Behörde", { exact: false }).fill("Amt Test");
   await page.getByLabel("Dokumentvorlage", { exact: true }).selectOption("intake");
   await page.getByLabel("Dokumentvorlage", { exact: true }).selectOption("report");
   await expect(page.getByLabel("Empfangende Behörde", { exact: false })).toHaveValue("Amt Test");
-  await page.locator("#wb-documents > summary").click();
+  await page.locator(".legacy-documents > summary").click();
   page.once("dialog", (d) => d.dismiss());
-  await page.locator(".wb-animal").filter({ hasText: "Test-Chamäleon" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Bartagame aktualisiert", exact: true }),
-  ).toBeVisible();
+  await page.getByLabel("Tier für Dokumente").selectOption(phaseWards[0].id);
+  await expect(page.getByLabel("Tier für Dokumente")).toHaveValue(ward.id);
 });

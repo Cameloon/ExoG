@@ -11,6 +11,7 @@ import { fetchUnreadMessageCount, markMessagesRead } from "@/lib/messages";
 import { sniffImage, uploadId } from "@/lib/uploads";
 import type { Duty, EnclosureSlot, SentinelProfile } from "@/lib/dashboard-data";
 import type { Shelter, WardInterest } from "@/lib/types";
+import { canCreateAnimal, canManageAnimal, canAssignAnimal } from "@/lib/workspace-permissions";
 import type { Database } from "@/integrations/supabase/types";
 
 export type WorkspaceAnimal = WardRow & { owned: boolean };
@@ -126,7 +127,15 @@ export function useWorkspaceData(route = "") {
   const assignEnclosure = async (caseCode: string, enclosureId: string) => {
     await persistEnclosures(assignWardToEnclosure(state.profile?.enclosures ?? [], caseCode, enclosureId));
   };
+  const requireManagedAnimal = (animalId: string) => {
+    const animal = state.animals.find(item => item.id === animalId);
+    if (!animal || !canManageAnimal(auth, animal, state.shelter?.id)) {
+      throw new Error("Du darfst diese Tierakte nicht bearbeiten.");
+    }
+    return animal;
+  };
   const setAnimalStatus = async (animalId: string, status: "available" | "under_review" | "withdrawn") => {
+    requireManagedAnimal(animalId);
     const { error } = await client.from("ward_listings").update({ status }).eq("id", animalId).select("id").single();
     if (error) throw error;
     commit(s => ({ ...s, animals: s.animals.map(a => a.id === animalId ? { ...a, status } : a) }));
@@ -135,6 +144,8 @@ export function useWorkspaceData(route = "") {
    * The appended row is the real database row, not a fabricated draft. */
   const saveAnimal = async (payload: WardInsert, files: File[], animalId?: string): Promise<string> => {
     if (!userId) throw new Error("Für die Aufnahme wird ein angemeldetes Konto benötigt.");
+    if (animalId) requireManagedAnimal(animalId);
+    else if (!canCreateAnimal(auth)) throw new Error("Für die Aufnahme fehlt ein freigegebener Zugang oder eine Zuständigkeit.");
     const uploaded: string[] = [];
     try {
       for (const file of files) {
@@ -162,6 +173,8 @@ export function useWorkspaceData(route = "") {
     }
   };
   const assignOwner = async (animalId: string, ownerId: string) => {
+    const animal = requireManagedAnimal(animalId);
+    if (!canAssignAnimal(auth, animal, state.shelter?.id)) throw new Error("Eine direkte Zuweisung ist für deine Rolle nicht verfügbar.");
     const { error } = await client.from("ward_listings").update({ owner_id: ownerId }).eq("id", animalId).select("id").single();
     if (error) throw error;
     reload();
@@ -203,8 +216,5 @@ export function useWorkspace(): WorkspaceData {
 
 /** A shelter keeps managing its animals even after they move to a sentinel. */
 export function managesAnimal(data: WorkspaceData, animal: WorkspaceAnimal): boolean {
-  if (animal.owned || data.auth.isAdmin) return true;
-  if (data.auth.isEinrichtung && data.shelter && animal.shelter_id === data.shelter.id) return true;
-  if (data.auth.isBehoerde && data.auth.region && animal.region === data.auth.region) return true;
-  return false;
+  return canManageAnimal(data.auth, animal, data.shelter?.id);
 }

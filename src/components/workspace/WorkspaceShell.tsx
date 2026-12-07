@@ -7,6 +7,7 @@ import {
 import { useAuth } from "@/hooks/auth-context";
 import type { AppRole } from "@/hooks/auth-context";
 import { workspaceLandmark } from "@/lib/workspace-selection";
+import { canCreateAnimal } from "@/lib/workspace-permissions";
 import { roleHome } from "@/lib/app-navigation";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
@@ -57,26 +58,26 @@ export const WorkspaceShell = () => {
   const navigationGuard = useMemo(() => ({ register: registerGuard, canNavigate }), [registerGuard, canNavigate]);
   const blocker = useBlocker(() => !canNavigate());
   const links = useMemo(() => {
-    if (auth.role === "user") return [{ href: "/workspace", label: "Mein Zugang" }, { href: "/workspace/access", label: "Antragsstatus" }, { href: "/workspace/placements", label: "Vermittlung & Adoption" }, { href: "/workspace/sentinel/apply", label: "Sentinel-Antrag" }, { href: "/workspace/shelters", label: "Einrichtung anmelden" }, { href: "/workspace/account", label: "Konto" }];
+    if (auth.role === "user") return [{ href: "/workspace", label: "Mein Zugang" }, { href: "/workspace/access", label: "Antragsstatus" }, { href: "/workspace/sentinel/apply", label: "Sentinel-Antrag" }, { href: "/workspace/shelters", label: "Einrichtung anmelden" }, { href: "/workspace/account", label: "Konto" }];
     return [
       { href: "/workspace", label: auth.isAdmin ? "Prüfung & Freigaben" : "Heute" },
       { href: "/workspace/wards", label: "Tiere & Fälle" },
       { href: "/workspace/care", label: "Pflege & Medizin" },
       { href: "/workspace/housing", label: "Plätze & Stationen" },
+      ...((auth.isSentinel || auth.isEinrichtung) ? [{ href: "/workspace/placements", label: "Vermittlung & Adoption" }] : []),
       { href: "/workspace/contacts", label: "Kontakte & Organisation" },
       ...(auth.isAdmin || auth.isBehoerde || auth.isSentinel ? [{ href: "/workspace/messages", label: "Nachrichten" }] : []),
       { href: auth.isBehoerde ? "/workspace/authority" : "/workspace/documents", label: auth.isBehoerde ? "Behördenvorgänge" : "Verwaltung & Berichte" },
-      ...(auth.isAdmin ? [{ href: "/workspace/admin", label: "Administration", description: "Anträge, Rollen und Änderungsprotokoll", keywords: "Admin Review" }] : []),
       ...(auth.isBehoerde ? [{ href: "/workspace/behoerde/verwaltung", label: "Behördenverwaltung", description: "Behördenspezifische Verwaltung öffnen", keywords: "Amt Verwaltung" }] : []),
       { href: "/workspace/account", label: "Konto & Einstellungen", description: "Profil, Darstellung und Kontoverwaltung", keywords: "Konto Profil Akzent" },
     ];
-  }, [auth.role, auth.isBehoerde, auth.isAdmin, auth.isSentinel]);
+  }, [auth.role, auth.isBehoerde, auth.isAdmin, auth.isSentinel, auth.isEinrichtung]);
 
   const oldHome = roleHome(auth.role);
   const commands = useMemo(() => {
     const extra: WorkspaceCommand[] = [
-      ...((auth.isAdmin || auth.isBehoerde || auth.isEinrichtung) ? [{ href: "/workspace/wards/manage?new=1", label: "Tier aufnehmen", description: "Neue Tierakte und Aufnahme direkt anlegen", keywords: "Intake neu Aufnahme" }] : []),
-      { href: "/workspace/placements", label: "Vermittlung & Adoption", description: "Bekundungen, Übernahmen und externe Pflege", keywords: "Placement Vermittlung Tier" },
+      ...(canCreateAnimal(auth) ? [{ href: "/workspace/wards/manage?new=1", label: "Tier aufnehmen", description: "Neue Tierakte und Aufnahme direkt anlegen", keywords: "Intake neu Aufnahme" }] : []),
+      ...(auth.isSentinel ? [{ href: "/workspace/authority", label: "Aufnahmeanfragen", description: "Tieranfragen von Behörden prüfen und beantworten", keywords: "Aufnahme Behörde Annahme" }] : []),
       ...(auth.role !== "user" ? [{ href: "/workspace/documents", label: "Dokumente & Berichte", description: "Vorlagen, Register, Nachweise und Exporte", keywords: "PDF Bericht Dokument" }] : []),
       ...(auth.role !== "user" ? [{ href: "/workspace/wards/advanced", label: "Spezialverwaltung & Nachweise", description: "Laborbefunde, Transport und erweiterte Tierverwaltung", keywords: "Labor Foto Transport Ward" }] : []),
       ...(auth.isExpert ? [{ href: "/workspace/identification", label: "Bestimmungshilfe", description: "Offene Artbestimmungen und Gutachten", keywords: "Spezies CITES Experte" }] : []),
@@ -84,8 +85,8 @@ export const WorkspaceShell = () => {
       { href: oldHome, label: "Bisherige Oberfläche", description: "Zurück zur bisherigen Arbeitsansicht", keywords: "alt App" },
     ];
     return Array.from(new Map([...links, ...extra].map((command) => [command.href, command])).values());
-  }, [links, auth.isAdmin, auth.isBehoerde, auth.isEinrichtung, auth.isSentinel, auth.isExpert, auth.role, oldHome]);
-  const activePath = location.pathname.startsWith("/workspace/placements") || location.pathname === "/workspace/identification" ? "/workspace/wards"
+  }, [links, auth, oldHome]);
+  const activePath = location.pathname === "/workspace/admin" ? "/workspace" : location.pathname === "/workspace/identification" ? "/workspace/wards"
     : ["/workspace/sentinels", "/workspace/shelters", "/workspace/behoerde/network"].includes(location.pathname) ? "/workspace/contacts"
     : location.pathname;
   const activeHref = links
@@ -281,7 +282,6 @@ export const WorkspaceShell = () => {
             {roleLabel[auth.role]}{auth.region ? ` · ${auth.region}` : ""}
           </span>
         </div>
-        <span className="hidden text-sm text-muted-foreground xl:inline">Tieraufnahme · Versorgung · Zusammenarbeit</span>
         <div className="workspace-topbar-right">
           <Button type="button" variant="outline" size="sm" className="hidden md:inline-flex" aria-label="Suchen & Springen" aria-keyshortcuts="Control+K Meta+K" onClick={() => setCommandOpen(true)}>
             <Search className="h-4 w-4" aria-hidden="true" /><span>Suchen & Springen</span><kbd className="hidden font-mono text-[10px] text-muted-foreground 2xl:inline">{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Strg K"}</kbd>
@@ -301,7 +301,6 @@ export const WorkspaceShell = () => {
       </header>
       <div className="workspace-layout">
         <aside className="workspace-sidebar">
-          <p className="mb-4 px-3 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Arbeitsbereiche</p>
           {navigation}
           <WorkspaceSidebarBoard />
         </aside>

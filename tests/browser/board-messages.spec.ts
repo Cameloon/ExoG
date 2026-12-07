@@ -18,8 +18,8 @@ test("sidebar board replaces the global KPI strip and shows message and task cou
   ).toBeVisible();
   await expect(board.getByRole("link", { name: /Nachrichten/ })).toContainText("1");
   await expect(board.locator(".workspace-board-link").filter({ hasText: "Aufgaben offen" })).toContainText("2");
-  await expect(page.locator(".day-signals")).toContainText("kritisches Tier");
-  await expect(page.locator(".day-signals")).not.toContainText("kritische Tiere");
+  await expect(page.locator(".day-signals")).toHaveCount(0);
+  await expect(page.locator(".day-attention")).toContainText("Kritische Dringlichkeit");
   await expect(board.getByRole("link", { name: /Aufgaben offen/ })).toHaveCount(0);
   await expect(board.getByRole("link", { name: /Heute & demnächst/ })).toHaveCount(0);
   await expect(board.getByLabel(/Kalender/)).toBeVisible();

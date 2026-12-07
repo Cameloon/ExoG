@@ -6,6 +6,7 @@ test("multi-animal case file creates an atomic shared case and keeps individual 
 }) => {
   const calls = await setup(page, "einrichtung", "", [], [], phaseWards);
   await page.goto("/workspace/wards");
+  await page.locator(".wb-case-files > summary").click();
   await page.getByRole("button", { name: "Fallakte erstellen" }).click();
   await page.getByLabel("Fallnummer *").fill("F-2026-17");
   await page.getByLabel("Vorgang *").fill("Gemeinsame Sicherstellung");
@@ -32,6 +33,7 @@ test("multi-animal case file creates an atomic shared case and keeps individual 
 test("case-file documents include every member and the shared case facts", async ({ page }) => {
   await setup(page, "einrichtung", "", [], [], phaseWards);
   await page.goto("/workspace/wards");
+  await page.locator(".wb-case-files > summary").click();
   await page.getByRole("button", { name: "Fallakte erstellen" }).click();
   await page.getByLabel("Fallnummer *").fill("F-DOCS");
   await page.getByLabel("Vorgang *").fill("Gemeinsame Sicherstellung");

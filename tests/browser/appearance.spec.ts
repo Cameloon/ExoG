@@ -69,7 +69,7 @@ for (const route of [
   test(`native workspace responsive ${route || "home"}`, async ({ page }) => {
     await setup(
       page,
-      "einrichtung",
+      route === "/authority" ? "sentinel" : "einrichtung",
       "",
       [{ id: "Q-1", type: "Quarantäne", sizeCm: "120 × 60 × 60", status: "frei" }],
       [],
@@ -78,8 +78,11 @@ for (const route of [
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(`/workspace${route}`);
     await expect(page.locator("main h1:visible")).toBeVisible();
-    if (route.startsWith("/documents"))
+    if (route.startsWith("/documents")) {
+      await expect(page.getByLabel("Dokumentvorlage", { exact: true })).toBeHidden();
+      await page.locator(".legacy-documents > summary").click();
       await expect(page.getByLabel("Dokumentvorlage", { exact: true })).toBeVisible();
+    }
     await page.evaluate(() => document.fonts.ready);
     const slug = route.replace(/[^a-z0-9]+/gi, "-") || "home";
     await page.screenshot({ path: `.impeccable/review/native${slug}-desktop.png`, fullPage: true });

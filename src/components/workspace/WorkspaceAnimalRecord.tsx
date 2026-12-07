@@ -1,16 +1,13 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertCircle, Check, FileText, House, PawPrint } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LoadingSnake } from "@/components/ui/loading-snake";
 import { toast } from "@/hooks/use-toast";
+import { canReadAnimalCare } from "@/lib/workspace-permissions";
 import { animalRecordChecks } from "@/lib/animal-record-checks";
-import { preferredScrollBehavior } from "@/lib/motion";
 import {
   INTAKE_TYPES,
   intakeType,
   protectionStatus,
-  documentPlan,
-  type DocumentKey,
 } from "@/lib/animal-workflow";
 import { fetchAllCareLogs, wardToCase } from "@/lib/care-logs";
 import { useExternalSupabase } from "@/integrations/external/supabase";
@@ -23,9 +20,6 @@ import { DeskCareEntry } from "./WorkspaceDeskCare";
 import { WorkbenchTasks } from "./WorkbenchTasks";
 import { WorkspaceAuthorityCase } from "./WorkspaceAuthorityCase";
 import type { WorkbenchArea } from "./WorkspaceWorkbench";
-const DocumentsHub = lazy(() =>
-  import("@/components/dashboard/DocumentsHub").then((m) => ({ default: m.DocumentsHub })),
-);
 const statuses: Record<string, string> = {
   available: "Verfügbar",
   under_review: "In Prüfung",
@@ -44,19 +38,14 @@ export function WorkspaceAnimalRecord({
   data,
   area,
   onEdit,
-  initialTemplate,
 }: {
   animal: WorkspaceAnimal;
   data: WorkspaceData;
   area: WorkbenchArea;
   onEdit: () => void;
-  initialTemplate: DocumentKey | null;
 }) {
+  const [careOpen, setCareOpen] = useState(area === "care");
   const [historyRevision, setHistoryRevision] = useState(0);
-  const [documentOpen, setDocumentOpen] = useState(area === "documents");
-  const [documentLoaded, setDocumentLoaded] = useState(area === "documents");
-  const [documentDirty, setDocumentDirty] = useState(false);
-  const [documentBusy, setDocumentBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const { urls: photoMap, error: photoError } = useWardPhotos(animal.images);
   const photoUrls = animal.images
@@ -67,17 +56,11 @@ export function WorkspaceAnimalRecord({
   const [housingError, setHousingError] = useState("");
   const checks = animalRecordChecks(animal);
   const canManage = managesAnimal(data, animal);
-  const canReadHistory = animal.owned || data.auth.isAdmin || data.auth.isBehoerde;
+  const canReadHistory = canReadAnimalCare(data.auth, animal);
   const enclosure = data.profile?.enclosures.find((e) => e.occupiedBy === animal.case_code);
-  useWorkspaceDraft(documentDirty, documentBusy || exporting || housingBusy);
-  useEffect(() => {
-    if (area === "documents") {
-      setDocumentOpen(true);
-      setDocumentLoaded(true);
-    }
-  }, [area]);
+  useWorkspaceDraft(false, exporting || housingBusy);
   const exportHistory = async () => {
-    if (exporting || !data.profile) return;
+    if (exporting || !data.profile || !canReadHistory) return;
     setExporting(true);
     try {
       const logs = await fetchAllCareLogs(client, animal.id);
@@ -118,20 +101,10 @@ export function WorkspaceAnimalRecord({
       setHousingBusy(false);
     }
   };
-  const showDocuments = () => {
-    setDocumentOpen(true);
-    setDocumentLoaded(true);
-    requestAnimationFrame(() =>
-      document
-        .getElementById("wb-documents")
-        ?.scrollIntoView({ block: "start", behavior: preferredScrollBehavior() }),
-    );
-  };
   const facts = (
     <dl className="wb-facts">
       {[
         ["Aufnahme", INTAKE_TYPES[intakeType(animal.intake_type)]],
-        ["Fallstatus", statuses[animal.status ?? ""] ?? "Unbekannt"],
         [
           "Alter / Geschlecht",
           [animal.age_estimate, animal.sex].filter(Boolean).join(" · ") || "Ungeklärt",
@@ -168,14 +141,18 @@ export function WorkspaceAnimalRecord({
           </p>
         </div>
         <div className="wb-case-actions">
-          {canManage && (
+          {area === "care" && <Button size="sm" variant="outline" asChild><Link to={`/workspace/wards/${encodeURIComponent(animal.id)}`}>Tierakte öffnen</Link></Button>}
+          {canManage && area !== "care" && (
             <Button size="sm" variant="outline" onClick={onEdit}>
               Tierdaten bearbeiten
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={showDocuments}>
-            <FileText className="mr-1 h-3.5 w-3.5" />
-            Dokument erstellen
+          {area !== "care" && animal.owned && <Button size="sm" asChild><Link to={`/workspace/care?animal=${encodeURIComponent(animal.id)}`}>Pflege erfassen</Link></Button>}
+          <Button size="sm" variant="ghost" asChild>
+            <Link to={`/workspace/documents?animal=${encodeURIComponent(animal.id)}`}>
+              <FileText className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              Dokumente
+            </Link>
           </Button>
         </div>
       </header>
@@ -191,6 +168,7 @@ export function WorkspaceAnimalRecord({
             : "Verwahrung nicht als behördlich erfasst"}
         </span>
       </div>
+      {area !== "care" && <>
       <div className="wb-case-summary">
         <section>
           <h3>Unterbringung</h3>
@@ -250,11 +228,14 @@ export function WorkspaceAnimalRecord({
       </div>
       <details className="wb-disclosure" open={area === "animals" || area === "animal"}>
         <summary>
-          Stammdaten, Herkunft & Haltungsanforderungen <span>Alles in dieser Akte</span>
+          Stammdaten, Herkunft & Haltungsanforderungen
         </summary>
         <div className="wb-detail-content">{facts}</div>
       </details>
+      </>}
       {area !== "documents" && (
+        <details className="wb-disclosure" open={careOpen} onToggle={event => setCareOpen(event.currentTarget.open)}>
+          <summary>Pflege, Verlauf & Aufgaben</summary>
         <div className="wb-care-grid">
           <section className="wb-care-entry">
             {animal.owned ? (
@@ -267,8 +248,8 @@ export function WorkspaceAnimalRecord({
               <div className="p-5">
                 <h3>Versorgung in externer Pflege</h3>
                 <p className="wb-empty-inline">
-                  Die zuständige Pflegestelle dokumentiert die tägliche Versorgung. Deine
-                  Verwaltungsrechte bleiben erhalten.
+                  Die zuständige Pflegestelle dokumentiert die tägliche Versorgung.
+                  Die verfügbaren Aktionen richten sich nach deiner Zuständigkeit.
                 </p>
               </div>
             )}
@@ -302,60 +283,9 @@ export function WorkspaceAnimalRecord({
             </section>
           </div>
         </div>
+        </details>
       )}
-      <details
-        id="wb-documents"
-        className="wb-disclosure wb-documents"
-        open={documentOpen}
-        onToggle={(e) => {
-          setDocumentOpen(e.currentTarget.open);
-          if (e.currentTarget.open) setDocumentLoaded(true);
-        }}
-      >
-        <summary>
-          Dokumente, Nachweise & Behördenbericht{" "}
-          <span>
-            {documentDirty
-              ? "Nicht heruntergeladene Angaben"
-              : "Vorlage ausfüllen und direkt exportieren"}
-          </span>
-        </summary>
-        <div className="wb-document-layout">
-          <div>
-            {documentLoaded && data.profile && (
-              <Suspense fallback={<LoadingSnake compact label="Dokumentvorlagen laden" />}>
-                <DocumentsHub
-                  compact
-                  key={animal.id}
-                  initialDocument={initialTemplate ?? documentPlan(wardToCase(animal)).primary}
-                  caseRecord={wardToCase(animal)}
-                  sentinel={data.profile}
-                  onDirtyChange={setDocumentDirty}
-                  onBusyChange={setDocumentBusy}
-                />
-              </Suspense>
-            )}
-          </div>
-          <aside>
-            <h3>Für die Weitergabe prüfen</h3>
-            <ol>
-              <li>Richtigen Fall und Empfänger zuordnen.</li>
-              <li>Vorlagenangaben und zugehörige Nachweise prüfen.</li>
-              <li>Paket herunterladen; erforderliche Prüfung und Unterschriften ergänzen.</li>
-              <li>Über den vereinbarten Kanal übermitteln und Eingang gesondert dokumentieren.</li>
-            </ol>
-            <p>
-              Der Download ist weder eine gespeicherte Dokumentenablage noch eine behördliche
-              Freigabe.
-            </p>
-            <p>Nachweise und Laborbefunde werden in der vorhandenen Tierverwaltung geführt.</p>
-            <Link to={`/workspace/wards/advanced?search=${encodeURIComponent(animal.case_code)}`}>
-              Befund- & Transportverwaltung
-            </Link>
-          </aside>
-        </div>
-      </details>
-      <details className="wb-disclosure">
+      {area !== "care" && (data.auth.isEinrichtung || data.auth.isAdmin) && canManage && <details className="wb-disclosure">
         <summary>
           Vermittlung, Bekundungen & externe Pflegestelle{" "}
           <span>
@@ -370,8 +300,8 @@ export function WorkspaceAnimalRecord({
         <div className="wb-detail-content desk wb-integrated">
           <AnimalPlacement data={data} animal={animal} />
         </div>
-      </details>
-      {data.auth.isBehoerde && (
+      </details>}
+      {area !== "care" && data.auth.isBehoerde && (
         <details className="wb-disclosure" open={area === "authority"}>
           <summary>Behördenvorgang, Triage & Aufnahme anfragen</summary>
           <div className="wb-detail-content desk wb-integrated">
@@ -379,7 +309,7 @@ export function WorkspaceAnimalRecord({
           </div>
         </details>
       )}
-      <details className="wb-disclosure">
+      {area !== "care" && <details className="wb-disclosure">
         <summary>
           Fotos & Nachweise <span>{animal.images.length} Tierfotos</span>
         </summary>
@@ -407,7 +337,7 @@ export function WorkspaceAnimalRecord({
             </Button>
           )}
         </div>
-      </details>
+      </details>}
     </article>
   );
 }

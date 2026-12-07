@@ -6,9 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadingSnake } from "@/components/ui/loading-snake";
 import { AppFeedback } from "@/components/AppFeedback";
+import { canCreateAnimal } from "@/lib/workspace-permissions";
 import { INTAKE_TYPES, intakeType, protectionStatus } from "@/lib/animal-workflow";
 import { toast } from "@/hooks/use-toast";
-import { useWorkspace, type WorkspaceData, type WorkspaceAnimal } from "./useWorkspaceData";
+import { useWorkspace, managesAnimal, type WorkspaceData, type WorkspaceAnimal } from "./useWorkspaceData";
 import { useWorkspaceDraft } from "./useWorkspaceDraft";
 import { useWardPhotos } from "./useWardPhotos";
 import { WorkspaceLink as Link } from "./WorkspaceLink";
@@ -18,8 +19,8 @@ export default function WorkspaceIntake() {
   const editId = params.get("edit"); const animal = data.animals.find(a => a.id === editId);
   if (data.loading) return <LoadingSnake label="Aufnahme vorbereiten" />;
   if (data.error) return <AppFeedback title="Tierdaten nicht geladen" message="Bitte erneut versuchen." onRetry={data.reload} />;
-  const canCreate = data.auth.isAdmin || data.auth.isEinrichtung || data.auth.isBehoerde;
-  if ((!editId && !canCreate) || (editId && !animal) || data.auth.role === "user") return <AppFeedback title="Aufnahme nicht verfügbar" message="Für diese Aktion fehlt ein freigegebener Zugang oder die Tierakte ist nicht in deinem Zugriff." />;
+  const canCreate = canCreateAnimal(data.auth);
+  if ((!editId && !canCreate) || (editId && (!animal || !managesAnimal(data, animal))) || data.auth.role === "user") return <AppFeedback title="Aufnahme nicht verfügbar" message="Für diese Aktion fehlt ein freigegebener Zugang oder die Tierakte ist nicht in deinem Zugriff." />;
   return <IntakeForm key={editId ?? "new"} data={data} animal={animal} />;
 }
 export function IntakeForm({ data, animal, onComplete }: { data: WorkspaceData; animal?: WorkspaceAnimal; onComplete?: (animalId: string) => void }) {
@@ -42,6 +43,7 @@ export function IntakeForm({ data, animal, onComplete }: { data: WorkspaceData; 
     } catch(error) { setError(error instanceof Error?error.message:"Speichern fehlgeschlagen. Bitte erneut versuchen."); }
     finally{setBusy(false);savingRef.current=false;}
   };
+  if (animal ? !managesAnimal(data, animal) : !canCreateAnimal(data.auth)) return <AppFeedback title="Bearbeitung nicht verfügbar" message="Für diese Tierakte oder Aufnahme fehlt die Berechtigung." />;
   return <div className="desk"><Link to={animal?`/workspace/wards/${animal.id}`:"/workspace/wards"} className="mb-5 inline-block text-sm underline">Zurück {animal?"zur Tierakte":"zum Tierbestand"}</Link><header className="desk-heading"><div><h1>{animal?"Tierakte bearbeiten":"Tier aufnehmen"}</h1><p>Identität, Aufnahme und Versorgung zusammen erfassen. Mit * markierte Angaben sind erforderlich; ungeklärte Sachverhalte bleiben ausdrücklich offen.</p></div></header><form onSubmit={save}><fieldset disabled={busy} className="desk-record"><nav className="desk-record-nav" aria-label="Aufnahmeabschnitte"><a href="#identity">Tier & Identität</a><a href="#origin">Aufnahme & Herkunft</a><a href="#care">Haltung & Versorgung</a><a href="#health">Quarantäne & Status</a><a href="#photos">Fotos</a></nav><div className="desk-record-body">
     <section id="identity" className="desk-section"><div className="desk-section-title"><h2>Tier & Identität</h2></div><div className="desk-fields">{textField("case_code","Fallnummer",true)}{textField("common_name","Bezeichnung",true)}<div className="wide"><SpeciesInput value={form.scientific_name} listing={form.cites_listing} onChange={v=>update("scientific_name",v)} onListingChange={v=>update("cites_listing",v)} onCommonNameSuggestion={name=>{if(!form.common_name.trim())update("common_name",name);}} onBusyChange={setSpeciesBusy}/></div>{textField("cites_listing","CITES-Anhang (Referenz)")}<label>Geschlecht<select value={form.sex} onChange={e=>update("sex",e.target.value)}>{["unbekannt","weiblich","männlich"].map(v=><option key={v}>{v}</option>)}</select></label>{textField("age_estimate","Alter (geschätzt)")}{textField("size_estimate","Größe / Gewicht")}</div><p className="desk-muted mt-3">{protectionStatus(form.cites_listing).label}. EU-Anhang und nationale Einstufung gesondert prüfen; englische Bezeichnung wird nur bei leerem Feld übernommen.</p></section>
     <section id="origin" className="desk-section"><div className="desk-section-title"><h2>Aufnahme & Herkunft</h2></div><div className="desk-fields"><label>Aufnahmegrund *<select value={form.intake_type} onChange={e=>update("intake_type",intakeType(e.target.value))}>{Object.entries(INTAKE_TYPES).map(([k,l])=><option value={k} key={k}>{l}</option>)}</select></label><label>Region<Input readOnly={data.auth.isBehoerde} value={form.region} onChange={e=>update("region",e.target.value)}/></label><label className="wide">Herkunft / abgebende Stelle<Textarea value={form.origin_context} onChange={e=>update("origin_context",e.target.value)} /></label><label className="wide">Vorgeschichte & Verhalten *<Textarea required value={form.background} onChange={e=>update("background",e.target.value)} /></label></div></section>

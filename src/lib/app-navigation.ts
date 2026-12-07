@@ -11,7 +11,7 @@ export function returnDestination(value: unknown): string | null {
   let path = value.split(/[?#]/)[0];
   if (path === "/workspace") path = "/dashboard";
   else if (path.startsWith("/workspace/")) {
-    if (/^\/workspace\/(housing|documents|authority|identification|wards\/(manage|[^/]+)|behoerde\/vorgang)$/.test(path)) return value;
+    if (/^\/workspace\/(housing|documents|authority|identification|contacts|messages|placements|wards\/(manage|[^/]+)|behoerde\/vorgang)$/.test(path)) return value;
     path = path.slice("/workspace".length);
   }
   return /^\/(dashboard|access|care|wards|sentinels|account|admin|behoerde(?:\/network|\/verwaltung)?|shelters(?:\/[^/]+)?|sentinel(?:\/apply|\/network)?)$/.test(path) ? value : null;

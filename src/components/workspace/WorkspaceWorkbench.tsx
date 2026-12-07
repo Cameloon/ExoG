@@ -1,27 +1,25 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { AlertCircle, PawPrint, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadingSnake } from "@/components/ui/loading-snake";
 import { AppFeedback } from "@/components/AppFeedback";
+import { canCreateAnimal } from "@/lib/workspace-permissions";
 import { animalRecordChecks } from "@/lib/animal-record-checks";
-import { useWorkspace, type WorkspaceAnimal } from "./useWorkspaceData";
+import { useWorkspace, managesAnimal, type WorkspaceAnimal } from "./useWorkspaceData";
 import { useWorkspaceSelection } from "./useWorkspaceSelection";
 import { WorkspaceNavigationGuardContext } from "./navigation-guard";
 import { WorkspaceLink as Link } from "./WorkspaceLink";
 import { DeskHousing, DeskAuthority } from "./AnimalRecordParts";
 import { TodayOverview, DocumentStation } from "./WorkspaceSections";
 import { CaseFiles } from "./CaseFiles";
-import { WorkbenchTasks } from "./WorkbenchTasks";
 import { IntakeForm } from "./WorkspaceIntake";
-import { AvailableAnimals, IncomingInterests, ExternalCare } from "./WorkspacePlacements";
 import { WorkspaceAnimalRecord } from "./WorkspaceAnimalRecord";
 import "./desk.css";
 import "./workspace-care.css";
 import "./workbench.css";
 const WorkspaceNetwork = lazy(() => import("./WorkspaceNetwork"));
-const WorkspaceSettings = lazy(() => import("./WorkspaceSettings"));
 const WorkspacePlacements = lazy(() => import("./WorkspacePlacements"));
 const WorkspaceAdmin = lazy(() => import("./WorkspaceAdmin"));
 const IdentificationQueue = lazy(() =>
@@ -49,7 +47,7 @@ const titles: Record<WorkbenchArea, string> = {
   documents: "Verwaltung & Berichte",
   authority: "Meine Behördenvorgänge",
   identification: "Bestimmungshilfe",
-  placements: "Tiere & Fälle",
+  placements: "Vermittlung & Adoption",
   contacts: "Kontakte & Organisation",
 };
 
@@ -62,7 +60,6 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
     template,
     selectAnimal,
   } = useWorkspaceSelection();
-  const navigate = useNavigate();
   const guard = useContext(WorkspaceNavigationGuardContext);
   const [query, setQuery] = useState(params.get("search") ?? "");
   const [filter, setFilter] = useState("all");
@@ -108,13 +105,10 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
       setNotice("Die Tierakte dieser Aufgabe ist nicht in deinem aktuellen Zugriff.");
       return;
     }
-    if (area === "contacts" || area === "housing") {
-      navigate(`/workspace/wards?animal=${animal.id}`);
-      return;
-    }
     select(animal);
   };
   const startEditor = (isNew: boolean) => {
+    if (isNew ? !canCreateAnimal(data.auth) : !selected || !managesAnimal(data, selected)) return;
     if (guard && !guard.canNavigate()) return;
     setCreating(isNew);
     setEditing(!isNew);
@@ -156,12 +150,16 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
         <WorkspaceAdmin />
       </Suspense>
     );
-  if (data.auth.role === "user" && area === "placements")
+  if (area === "placements")
     return (
       <Suspense fallback={<LoadingSnake compact />}>
         <WorkspacePlacements />
       </Suspense>
     );
+  if (data.auth.role === "user" && area !== "today")
+    return <AppFeedback title="Freigegebener Zugang erforderlich" message="Diesen Arbeitsbereich können nur freigegebene Rollen nutzen. Deinen Antragsstatus findest du unter Mein Zugang." />;
+  if (area === "authority" && !data.auth.isBehoerde && !data.auth.isSentinel)
+    return <AppFeedback title="Behördenvorgänge nicht verfügbar" message="Hier stimmen Behörden und angefragte Pflegestellen die Aufnahme ab. Deine Tierakten und Dokumente findest du in den jeweiligen Arbeitsbereichen." />;
   if (data.auth.role === "user")
     return (
       <div className="desk">
@@ -290,11 +288,11 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
                     ))}
                 </section>
               )}
-            <div className="wb-index-footer">
-              <Link to="/workspace/placements">Vermittlung & Übernahmen</Link>
+            {area !== "care" && <div className="wb-index-footer">
+              {(data.auth.isSentinel || data.auth.isEinrichtung) && <Link to="/workspace/placements">Vermittlung & Übernahmen</Link>}
               {data.auth.isExpert && <Link to="/workspace/identification">Bestimmungshilfe</Link>}
               <Link to="/workspace/wards/advanced">Weitere Tiere & Spezialverwaltung</Link>
-            </div>
+            </div>}
           </aside>
           <div className="wb-main">
             {editing || creating ? (
@@ -315,7 +313,6 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
               </section>
             ) : (
               <>
-                {(area === "animals" || area === "animal") && <CaseFiles data={data} />}
                 {selected ? (
                   <WorkspaceAnimalRecord
                     key={selected.id}
@@ -323,7 +320,6 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
                     animal={selected}
                     data={data}
                     onEdit={() => startEditor(false)}
-                    initialTemplate={template}
                   />
                 ) : (
                   <section className="wb-no-animal">
@@ -334,10 +330,17 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
                     <p>
                       {explicit
                         ? "Dieses Tier ist nicht in deinem aktuellen Zugriff. Wähle ein anderes Tier aus der Liste."
-                        : "Nimm ein Tier auf oder bearbeite eingehende Anfragen. Aufgaben kannst du bereits jetzt erfassen."}
+                        : canCreateAnimal(data.auth)
+                          ? "Nimm ein Tier auf, um seine Akte und Versorgung zu verwalten."
+                          : "Angenommene Tiere erscheinen hier. Offene Übernahmen findest du unter Vermittlung & Adoption."}
                     </p>
-                    <WorkbenchTasks data={data} onSelect={pickTask} />
                   </section>
+                )}
+                {(area === "animals" || area === "animal") && (
+                  <details className="wb-disclosure wb-case-files">
+                    <summary>Gemeinsame Fallakten <span>Mehrere Tiere einem Vorgang zuordnen</span></summary>
+                    <CaseFiles data={data} />
+                  </details>
                 )}
               </>
             )}
@@ -362,7 +365,6 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
                   animal={selected}
                   data={data}
                   onEdit={() => startEditor(false)}
-                  initialTemplate={null}
                 />
               </div>
             )}
@@ -378,12 +380,7 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
               initialTemplate={template}
               onEdit={() => startEditor(false)}
             />
-            <details className="wb-disclosure">
-              <summary>Konto, Zuständigkeit & Darstellung</summary>
-              <Suspense fallback={<LoadingSnake compact />}>
-                <WorkspaceSettings />
-              </Suspense>
-            </details>
+
           </>
         );
       case "housing":
@@ -393,7 +390,6 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
               <DeskHousing data={data} />
             </section>
             <div className="housing-operations">
-              <WorkbenchTasks data={data} onSelect={pickTask} />
               <section>
                 <h2>Externe Unterbringung</h2>
                 <p>Freigaben, Kapazitäten und Aufnahmebereitschaft vor einer Übergabe abstimmen.</p>
@@ -408,19 +404,6 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
         return (
           <div className="authority-station wb-integrated desk">
             <DeskAuthority data={data} />
-          </div>
-        );
-      case "placements":
-        return (
-          <div className="placement-station desk">
-            <h2 className="wb-block-title">Vermittlung & Adoption</h2>
-            {data.auth.isSentinel && <AvailableAnimals data={data} />}{" "}
-            {data.auth.isEinrichtung && (
-              <>
-                <IncomingInterests data={data} />
-                <ExternalCare data={data} />
-              </>
-            )}
           </div>
         );
       case "identification":
@@ -448,31 +431,12 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
                     <button type="button" className={`workspace-view-link ${sentinels ? "is-active" : ""}`} aria-pressed={sentinels} onClick={() => setContactView("sentinels")}>Pflegestellen</button>
                   )}
                 </div>
+                {data.auth.isSentinel && <Link className="wb-text-action mb-4 inline-block" to="/workspace/sentinel/network">Verbindungen zu Einrichtungen verwalten</Link>}
                 <Suspense fallback={<LoadingSnake compact />}>
                   <WorkspaceNetwork key={sentinels ? "sentinels" : "shelters"} sentinels={sentinels} />
                 </Suspense>
               </section>
-              <aside>
-                <WorkbenchTasks data={data} onSelect={pickTask} />
-                <section className="wb-panel">
-                  <header className="wb-panel-heading">
-                    <h2>Direkte Zusammenarbeit</h2>
-                  </header>
-                  <div className="p-4 text-sm">
-                    <p className="text-muted-foreground">
-                      Anfragen und Rückmeldungen bei der jeweiligen Tierakte dokumentieren.
-                    </p>
-                    {data.auth.isSentinel && (
-                      <Link
-                        className="wb-text-action mt-3 inline-block"
-                        to="/workspace/sentinel/network"
-                      >
-                        Verbindungen zu Einrichtungen verwalten
-                      </Link>
-                    )}
-                  </div>
-                </section>
-              </aside>
+
             </div>
           </div>
         );
@@ -489,7 +453,9 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
       <header className="wb-heading">
         <div>
           <h1>
-            {area === "today" && data.auth.isBehoerde
+            {area === "authority" && explicit && selected && data.auth.isBehoerde
+              ? selected.common_name
+              : area === "today" && data.auth.isBehoerde
               ? "Heute bei der Behörde"
               : area === "today" && data.auth.isSentinel
                 ? "Heute in der Pflege"
@@ -505,7 +471,7 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
             })}
           </p>
         </div>
-        {(data.auth.isEinrichtung || data.auth.isBehoerde || data.auth.isAdmin) && (
+        {canCreateAnimal(data.auth) && ["today", "animals", "animal"].includes(area) && (
           <Button onClick={() => startEditor(true)} disabled={creating || editing}>
             <Plus className="mr-2 h-4 w-4" />
             Tier aufnehmen

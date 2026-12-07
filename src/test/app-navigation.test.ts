@@ -9,6 +9,9 @@ describe("role journeys", () => {
     expect(returnDestination("/workspace/wards?new=1#photos")).toBe("/workspace/wards?new=1#photos");
     expect(returnDestination("/workspace/access")).toBe("/workspace/access");
     for (const value of ["https://evil.test", "//evil.test", "/\\evil.test", "/auth", "/unknown", null]) expect(returnDestination(value)).toBeNull();
+    for (const path of ["contacts", "messages", "placements"]) {
+      expect(returnDestination(`/workspace/${path}?animal=123`)).toBe(`/workspace/${path}?animal=123`);
+    }
     expect(returnDestination("/workspace/unknown")).toBeNull();
   });
   it("gives authorities reachable animal, care, administration and national directory tools", () => {

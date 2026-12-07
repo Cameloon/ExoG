@@ -94,7 +94,7 @@ The app uses neutral light and dark surfaces. The accent is selected by the user
 
 ## Layout
 
-The public application keeps its centered fluid container. `/workspace` uses a 64px sticky header, a 200–232px role rail with six primary areas, and a fluid workbench up to 1700px wide. A 185–216px animal index stays beside the selected record. Status, housing and checks precede a care/task/history split; document forms, placements and authority actions open in place. Embedded intake replaces the record temporarily and returns to the same context. The rail becomes a menu below 1024px; below 700px the animal index scrolls horizontally and record sections stack. No phase/workbench mode switch or record tabs are used.
+The public application keeps its centered fluid container. `/workspace` uses a 64px sticky header, a 200–232px role rail with task areas chosen for the current role, and a fluid workbench up to 1700px wide. A 185–216px animal index stays beside the selected record. Status, housing, checks and basic facts lead the animal record. Care, tasks, history and shared case files are disclosures; care opens expanded on its dedicated route. Document actions open the document workspace with the selected animal preserved. Placement and authority controls follow role and record permissions. Embedded intake replaces the record temporarily and returns to the same context. The rail becomes a menu below 1024px; below 700px the animal index scrolls horizontally and record sections stack. No phase/workbench mode switch or record tabs are used.
 
 ## Elevation & Depth
 
@@ -145,8 +145,14 @@ The app skin uses square corners (`--radius: 0rem`) and 1px borders. Panels and 
 
 ## Integrated workspace density
 
-The user explicitly pins the existing Geist/Geist Mono typography, neutral surfaces and selectable accent. Operational text uses 12–14px; secondary IDs and metadata use 10–11px. Record titles use 19–21px and page titles 25–28px. Fine borders distinguish neighboring work areas; avoid a separate card for every datum. This documented density is intentional. Inputs retain visible labels, focus rings and native semantics. Actual task, care and document actions remain in the selected animal context.
+The user explicitly pins the existing Geist/Geist Mono typography, neutral surfaces and selectable accent. Operational text uses 12–14px; secondary IDs and metadata use 10–11px. Record titles use 19–21px and page titles 25–28px. Fine borders distinguish neighboring work areas; avoid a separate card for every datum. This documented density is intentional. Inputs retain visible labels, focus rings and native semantics. Task, care and document actions preserve the selected animal context across workspace routes.
 
 ## Section-specific composition · latest direction
 
-Do not reuse the same workbench canvas across every section. Today uses a wide agenda with a narrower attention list and bottom handoff links. Animals uses the vertical master/detail dossier. Care uses a horizontal roster with a broad treatment-entry surface. Housing uses an occupancy board and unassigned queue, followed by operational tasks and external capacity. Documents uses a full-width preparation header and paper-like form beside case context. Contacts uses directories and an adjacent task list. Shared controls, tokens and inline actions bind these different layouts into the same product.
+Do not reuse the same workbench canvas across every section. Today uses a wide agenda with a narrower attention list; handoff links appear only when there are unassigned animals or incoming requests. Animals uses the vertical master/detail dossier. Care uses a horizontal roster with a broad treatment-entry surface. Housing uses an occupancy board and unassigned queue, followed by an external housing link. Documents uses a full-width preparation header and paper-like form beside case context. Contacts uses a full-width directory. General tasks live on Today and animal-specific tasks stay in the animal record. Shared controls, tokens and inline actions bind these different layouts into the same product.
+
+## Workspace simplification
+
+Keep the sidebar calendar and its keyboard and mobile behavior. Avoid repeating aggregate counts, intake buttons or account settings on unrelated pages. Intake belongs on Today and the animal inventory; account settings have their own route. The document workspace is the single entry for templates, archives and registers; specialized forms expand on request or an explicit template deep link. Placement navigation is available to Sentinels and shelters. Admin review has one primary navigation entry. Shared case files remain accessible below individual records without displacing the selected animal.
+
+Permission checks must agree across visible actions, direct editor routes and store mutations. Record ownership, the shelter relationship and authority jurisdiction are distinct from role alone. An authority may request placement only while it holds the animal in its assigned region; external care history and entry have their own access rules. Database policies remain the enforcement boundary.

@@ -203,7 +203,7 @@ it("retries a register's original stock after repeated download failures without
   await waitFor(() => expect(exportGenericDocument).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.getByRole("button", { name: "Export erneut herunterladen" })).toBeEnabled());
   retry();
-  await screen.findByText(/1 Einträge exportiert/);
+  await screen.findByText(/1 Eintrag exportiert/);
   expect(client.rpc).toHaveBeenCalledOnce();
   expect(vi.mocked(exportGenericDocument).mock.calls.map(([input]) => input)).toEqual([snapshot, snapshot, snapshot]);
 });

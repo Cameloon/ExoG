@@ -16,10 +16,10 @@ vi.mock("@/lib/ward-assignment-requests", () => ({ fetchMyWardAssignmentRequests
 vi.mock("@/lib/messages", () => ({ fetchUnreadMessageCount: vi.fn().mockResolvedValue(0), markMessagesRead: vi.fn() }));
 
 const auth = { user: { id: "owner" }, role: "einrichtung", isEinrichtung: true };
-const client = {};
+const client = { from: vi.fn() };
 const task: Duty = { id: "saved-task", title: "Saved task", priority: "normal", category: "Termin", due: "Heute", dueIso: "2026-12-07", done: false };
 const taskInput = { title: task.title, priority: task.priority, category: task.category, dueIso: task.dueIso, caseCode: null };
-const animal: WardRow = { id: "ward", case_code: "WARD", common_name: "Tier", scientific_name: null, cites_listing: null, age_estimate: null, region: "Berlin", status: "available", images: [] };
+const animal: WardRow = { owner_id: "owner", id: "ward", case_code: "WARD", common_name: "Tier", scientific_name: null, cites_listing: null, age_estimate: null, region: "Berlin", status: "available", images: [] };
 
 function deferred<Value>() {
   let resolve!: (value: Value) => void;
@@ -30,6 +30,8 @@ function deferred<Value>() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  auth.role = "einrichtung";
+  auth.isEinrichtung = true;
   vi.mocked(fetchMyWards).mockReset().mockResolvedValue([animal]);
   vi.mocked(fetchDuties).mockReset().mockResolvedValue([]);
   vi.mocked(fetchWardInterests).mockReset().mockResolvedValue([]);
@@ -41,6 +43,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("workspace store consistency", () => {
+  it("rejects unauthorized writes before accessing the database or uploading photos", async () => {
+    auth.role = "sentinel";
+    auth.isEinrichtung = false;
+    const { result } = renderHook(() => useWorkspaceData("/workspace/wards"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const payload = { case_code: "NEW", common_name: "Tier", background: "", care_requirements: "", space_requirements: "" };
+    await expect(result.current.saveAnimal(payload, [])).rejects.toThrow("freigegebener Zugang");
+    await expect(result.current.saveAnimal(payload, [], "inaccessible")).rejects.toThrow("nicht bearbeiten");
+    await expect(result.current.setAnimalStatus("inaccessible", "available")).rejects.toThrow("nicht bearbeiten");
+    await expect(result.current.assignOwner(animal.id, "another-sentinel")).rejects.toThrow("direkte Zuweisung");
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])("discards obsolete aggregate completion after a committed mutation (failure=%s)", async fail => {
     const { result } = renderHook(() => useWorkspaceData("/workspace"));
     await waitFor(() => expect(result.current.loading).toBe(false));
