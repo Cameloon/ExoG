@@ -54,6 +54,5 @@ export async function requestWardAssignment(
 export async function respondToWardAssignmentRequest(client: Client, id: string, accept: boolean): Promise<string> {
   const { data, error } = await client.rpc("respond_authority_ward_assignment_request", { p_id: id, p_accept: accept });
   if (error) throw error;
-  window.dispatchEvent(new Event("workspace:board-refresh"));
   return data;
 }

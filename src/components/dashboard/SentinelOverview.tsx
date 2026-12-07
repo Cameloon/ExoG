@@ -468,7 +468,7 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
                       }`}
                     >
                       <span
-                        className={`inline-flex h-5 w-fit items-center px-1.5 font-mono text-[9px] uppercase tracking-[0.18em] ${ENCLOSURE_TONE[e.status]}`}
+                        className={`inline-flex h-5 w-fit items-center px-1.5 font-mono text-[10px] uppercase tracking-[0.18em] ${ENCLOSURE_TONE[e.status]}`}
                       >
                         {e.status}
                       </span>
@@ -513,7 +513,7 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
                         </div>
                         <div className="mt-1.5 h-1 w-full bg-border">
                           <div
-                            className="h-full bg-primary transition-all"
+                            className="h-full bg-primary transition-[width] motion-reduce:transition-none"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -553,7 +553,7 @@ export const SentinelOverview = ({ sentinel, cases, wardAssignments = [], activi
                 <div key={a.day} className="flex flex-1 flex-col items-center gap-2">
                   <div className="relative flex h-full w-full items-end">
                     <div
-                      className={`w-full transition-all ${isPeak ? "bg-primary" : "bg-primary/30"}`}
+                      className={`w-full transition-[height,background-color] motion-reduce:transition-none ${isPeak ? "bg-primary" : "bg-primary/30"}`}
                       style={{ height: `${h}%` }}
                     />
                     <span className="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[10px] text-foreground">
@@ -826,7 +826,7 @@ const DutyGroup = ({ label, icon, duties, onToggle, onJumpToCase, caseLabel }: D
             <div className="flex-1">
               <div className="flex items-center gap-2">
                 <span
-                  className={`border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.15em] ${PRIO_TONE[d.priority]}`}
+                  className={`border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.15em] ${PRIO_TONE[d.priority]}`}
                 >
                   {d.priority}
                 </span>

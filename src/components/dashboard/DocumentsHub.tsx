@@ -1,4 +1,5 @@
 import { exportAuthorityReport } from "@/lib/documents/authority-report";
+import { preferredScrollBehavior } from "@/lib/motion";
 import { createContext, useContext, useEffect, useId, cloneElement, isValidElement, useMemo, useRef, useState } from "react";
 import { WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
 import { useLocation } from "react-router-dom";
@@ -352,7 +353,7 @@ export const DocumentsHub = ({ caseRecord, sentinel, onDirtyChange, initialDocum
   const missing = missingRequirements(requirements, values[active]);
   const focusField = (label: string) => {
     const field = [...(formRef.current?.querySelectorAll<HTMLElement>("[data-document-field]") ?? [])].find((node) => node.dataset.documentField === label);
-    field?.scrollIntoView({ block: "center", behavior: "smooth" });
+    field?.scrollIntoView({ block: "center", behavior: preferredScrollBehavior() });
     (field?.querySelector<HTMLElement>("input, textarea, select, button[role=checkbox]") ?? field)?.focus({ preventScroll: true });
   };
   const exportCurrent = async (draft: boolean) => {

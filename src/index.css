@@ -117,20 +117,21 @@
     --secondary-foreground: 240 6% 10%;
 
     --muted: 68 0% 92%;
-    --muted-foreground: 120 0% 46%;
+    --muted-foreground: 120 0% 38%;
 
     --accent: 60 0% 92%;
     --accent-foreground: 223 38% 15%;
 
-    --destructive: 0 72% 46%;
+    --destructive: 0 72% 38%;
+    --destructive-text: 0 72% 38%;
     --destructive-foreground: 0 0% 100%;
 
     --success: 152 55% 30%;
-    --warning: 32 85% 42%;
+    --warning: 32 85% 30%;
     --info: 210 70% 42%;
 
     --border: 68 0% 90%;
-    --input: 69 0% 95%;
+    --input: 69 0% 54%;
     --ring: 225 84% 49%;
 
     --radius: 0rem;
@@ -241,20 +242,21 @@
     --secondary-foreground: 180 20% 98%;
 
     --muted: 230 12% 19%;
-    --muted-foreground: 224 8% 54%;
+    --muted-foreground: 224 8% 62%;
 
     --accent: 229 12% 18%;
     --accent-foreground: 180 20% 98%;
 
     --destructive: 0 70% 50%;
-    --destructive-foreground: 40 20% 95%;
+    --destructive-text: 0 70% 58%;
+    --destructive-foreground: 0 0% 100%;
 
     --success: 145 50% 45%;
     --warning: 32 90% 55%;
     --info: 200 70% 55%;
 
     --border: 224 12% 16%;
-    --input: 224 12% 16%;
+    --input: 224 12% 40%;
     --ring: 225 84% 60%;
 
     --radius: 0rem;
@@ -312,6 +314,7 @@
 
   html {
     @apply scroll-smooth;
+    scroll-padding-block-start: 4rem;
     color-scheme: light;
   }
   html.dark {
@@ -594,7 +597,7 @@ html:not(.dark) {
   .bg-amber-500\/20 { background-color: hsl(225 84% 49% / 0.1) !important; }
 
   /* ── Toast reds ── */
-  .text-red-300 { color: hsl(var(--destructive)) !important; }
+  .text-red-300 { color: hsl(var(--destructive-text)) !important; }
   .text-red-50 { color: hsl(var(--destructive-foreground)) !important; }
   .ring-red-400 { --tw-ring-color: hsl(var(--destructive)) !important; }
   .ring-offset-red-600 { --tw-ring-offset-color: hsl(var(--background)) !important; }
@@ -731,4 +734,13 @@ html:not(.dark) {
   .bg-\[\#eab308\]\/\[0\.07\] { background-color: hsl(var(--ring) / 0.12) !important; }
   .bg-\[\#eab308\]\/30 { background-color: hsl(var(--ring) / 0.35) !important; }
   .border-\[\#eab308\]\/20 { border-color: hsl(var(--ring) / 0.35) !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  body, .glass, .surface-card { transition: none; }
+  .glass:hover, .surface-card:hover { transform: none; }
+  .animate-scan, .animate-fade-up, .step-swipe, .animate-pulse, .animate-pulse-dot { animation: none; }
+  .v2scope, .v2scope * { transition-duration: 0s !important; scroll-behavior: auto !important; }
+  .v2scope[data-state], .v2scope [data-state] { animation: none !important; }
 }

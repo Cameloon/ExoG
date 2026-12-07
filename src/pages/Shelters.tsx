@@ -1,6 +1,6 @@
 import { AppFeedback } from "@/components/AppFeedback";
 import { fetchSentinels } from "@/lib/sentinel-directory";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useId } from "react";
 import { useLocation } from "react-router-dom";
 import { WorkspaceNavigate as Navigate, WorkspaceLink as Link } from "@/components/workspace/WorkspaceLink";
 import { useExternalSupabase } from "@/integrations/external/supabase";
@@ -443,7 +443,7 @@ const Shelters = () => {
                               </p>
                               <div className="mt-1 flex flex-wrap gap-2">
                                 {x.consultation_requested && (
-                                  <span className="inline-block border border-primary/40 bg-primary/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-primary">
+                                  <span className="inline-block border border-primary/40 bg-primary/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-primary">
                                     Beratungsgespräch gewünscht
                                   </span>
                                 )}
@@ -574,6 +574,9 @@ const ShelterProfileForm = ({
   const [description, setDescription] = useState(shelter?.description ?? "");
   const [lat, setLat] = useState(shelter?.lat != null ? String(shelter.lat) : "");
   const [lng, setLng] = useState(shelter?.lng != null ? String(shelter.lng) : "");
+  const latId = useId();
+  const lngId = useId();
+  const descriptionId = useId();
 
   useEffect(() => {
     setName(shelter?.name ?? "");
@@ -660,20 +663,20 @@ const ShelterProfileForm = ({
       <Field label="Telefon" value={contactPhone} onChange={setContactPhone} />
       <div className="md:col-span-2 grid gap-5 sm:grid-cols-2">
         <div>
-          <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Breitengrad (optional)</Label>
-          <Input value={lat} onChange={(e) => setLat(e.target.value)} placeholder="wird aus Adresse ermittelt" className="mt-2" inputMode="decimal" />
+          <Label htmlFor={latId} className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Breitengrad (optional)</Label>
+          <Input id={latId} value={lat} onChange={(e) => setLat(e.target.value)} placeholder="wird aus Adresse ermittelt" className="mt-2" inputMode="decimal" />
         </div>
         <div>
-          <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Längengrad (optional)</Label>
-          <Input value={lng} onChange={(e) => setLng(e.target.value)} placeholder="wird aus Adresse ermittelt" className="mt-2" inputMode="decimal" />
+          <Label htmlFor={lngId} className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Längengrad (optional)</Label>
+          <Input id={lngId} value={lng} onChange={(e) => setLng(e.target.value)} placeholder="wird aus Adresse ermittelt" className="mt-2" inputMode="decimal" />
         </div>
         <p className="text-xs text-muted-foreground sm:col-span-2">
           Leer lassen — die Koordinaten für die Karte werden beim Speichern automatisch aus der Adresse ermittelt. Nur eintragen, wenn der automatische Treffer falsch liegt.
         </p>
       </div>
       <div className="md:col-span-2">
-        <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Beschreibung</Label>
-        <Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="mt-2" />
+        <Label htmlFor={descriptionId} className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">Beschreibung</Label>
+        <Textarea id={descriptionId} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="mt-2" />
       </div>
       <div className="md:col-span-2 flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={busy}>Abbrechen</Button>
@@ -683,12 +686,15 @@ const ShelterProfileForm = ({
   );
 };
 
-const Field = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
-  <div>
-    <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">{label}</Label>
-    <Input value={value} onChange={(e) => onChange(e.target.value)} className="mt-2" />
-  </div>
-);
+const Field = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => {
+  const id = useId();
+  return (
+    <div>
+      <Label htmlFor={id} className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">{label}</Label>
+      <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} className="mt-2" />
+    </div>
+  );
+};
 
 const Meta = ({ label, value }: { label: string; value: string }) => (
   <div>

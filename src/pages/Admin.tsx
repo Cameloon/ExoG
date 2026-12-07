@@ -16,6 +16,7 @@ import { toast } from "@/hooks/use-toast";
 import { ArrowLeft, CheckCircle2, ChevronRight, FileText, XCircle, Clock, Eye } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { HABITAT_CATEGORIES, parseCapacity, totalCapacity } from "@/lib/habitats";
+import { AppFeedback } from "@/components/AppFeedback";
 
 type Status = "pending" | "under_review" | "approved" | "rejected";
 
@@ -71,6 +72,7 @@ const Admin = () => {
   const supabase = useExternalSupabase();
   const [filter, setFilter] = useState<Status | "all">("pending");
   const [apps, setApps] = useState<Application[]>([]);
+  const [appsLoadError, setAppsLoadError] = useState(false);
   const [selected, setSelected] = useState<Application | null>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const detailRef = useRef<HTMLDivElement>(null);
@@ -85,12 +87,15 @@ const Admin = () => {
     { id: string; user_id: string; email: string; display_name: string | null; status: string }[]
   >([]);
   const [shelterBusy, setShelterBusy] = useState(false);
+  const [shelterLoadError, setShelterLoadError] = useState(false);
   const [changeReqs, setChangeReqs] = useState<
     { id: string; user_id: string; status: string; full_name: string | null; requested: Record<string, unknown>; created_at: string }[]
   >([]);
   const [changeBusy, setChangeBusy] = useState(false);
+  const [changeReqsLoadError, setChangeReqsLoadError] = useState(false);
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [changes, setChanges] = useState<ChangeRow[]>([]);
+  const [changesLoadError, setChangesLoadError] = useState(false);
   const [roleUserId, setRoleUserId] = useState("");
   const [roleRole, setRoleRole] = useState("behoerde");
   const [roleRegion, setRoleRegion] = useState("");
@@ -144,6 +149,7 @@ const Admin = () => {
   const [appsHasMore, setAppsHasMore] = useState(false);
 
   const load = useCallback(async (reset = false) => {
+    setAppsLoadError(false);
     const from = reset ? 0 : appPageRef.current;
     let q = supabase
       .from("sentinel_applications")
@@ -151,9 +157,11 @@ const Admin = () => {
       .order("created_at", { ascending: false })
       .range(from, from + 99);
     if (filter !== "all") q = q.eq("status", filter);
-    const { data, error } = await q;
+    let result;
+    try { result = await q; } catch { setAppsLoadError(true); return; }
+    const { data, error } = result;
     if (error) {
-      toast({ title: "Load failed", description: error.message, variant: "destructive" });
+      setAppsLoadError(true);
       return;
     }
     const rows = (data ?? []) as Application[];
@@ -167,13 +175,14 @@ const Admin = () => {
   }, [isAdmin, load]);
 
   const loadShelterReqs = useCallback(async () => {
+    setShelterLoadError(false);
     const { data, error } = await supabase
       .from("pending_shelter_requests")
       .select("id, user_id, email, display_name, status")
       .order("created_at", { ascending: false })
       .range(0, 99);
     if (error) {
-      toast({ title: "Load failed", description: error.message, variant: "destructive" });
+      setShelterLoadError(true);
       return;
     }
     setShelterReqs((data ?? []) as { id: string; user_id: string; email: string; display_name: string | null; status: string }[]);
@@ -186,6 +195,7 @@ const Admin = () => {
   // Sentinel address-change requests (00027). Approve writes the new address
   // into the application's pledge_data so profile + network map pick it up.
   const loadChangeReqs = useCallback(async () => {
+    setChangeReqsLoadError(false);
     const { data, error } = await supabase
       .from("sentinel_change_requests")
       .select("id, user_id, requested, status, created_at")
@@ -193,7 +203,7 @@ const Admin = () => {
       .order("created_at", { ascending: false })
       .range(0, 49);
     if (error) {
-      toast({ title: "Load failed", description: error.message, variant: "destructive" });
+      setChangeReqsLoadError(true);
       return;
     }
     const uids = [...new Set((data ?? []).map((r) => r.user_id))];
@@ -238,13 +248,14 @@ const Admin = () => {
 
   // Global custody-table audit trail (00011 change_log, written by DB triggers).
   const loadChanges = useCallback(async () => {
+    setChangesLoadError(false);
     const { data, error } = await supabase
       .from("change_log")
       .select("id, actor_id, action, table_name, record_id, changed_at")
       .order("changed_at", { ascending: false })
       .range(0, 49);
     if (error) {
-      toast({ title: "Load failed", description: error.message, variant: "destructive" });
+      setChangesLoadError(true);
       return;
     }
     setChanges((data ?? []) as ChangeRow[]);
@@ -408,7 +419,13 @@ const Admin = () => {
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-primary">
             Einrichtungen · Bestätigung
           </p>
-          {shelterReqs.length === 0 ? (
+          {shelterLoadError ? (
+            <AppFeedback
+              title="Einrichtungsanträge nicht verfügbar"
+              message="Die Bestätigungsanfragen konnten nicht geladen werden. Bitte versuche es erneut."
+              onRetry={() => void loadShelterReqs()}
+            />
+          ) : shelterReqs.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">Keine offenen Anträge.</p>
           ) : (
             <ul className="mt-4 divide-y divide-border">
@@ -439,7 +456,13 @@ const Admin = () => {
           <p className="mt-2 text-xs text-muted-foreground">
             Freigabe übernimmt die neue Adresse in das Sentinel-Profil (sichtbar für Netzwerk, Behörden-Karte und Zuweisung).
           </p>
-          {changeReqs.length === 0 ? (
+          {changeReqsLoadError ? (
+            <AppFeedback
+              title="Adressänderungen nicht verfügbar"
+              message="Die Änderungsanträge konnten nicht geladen werden. Bitte versuche es erneut."
+              onRetry={() => void loadChangeReqs()}
+            />
+          ) : changeReqs.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">Keine offenen Änderungsanträge.</p>
           ) : (
             <ul className="mt-4 divide-y divide-border">
@@ -521,6 +544,7 @@ const Admin = () => {
           ] as const).map(([k, lbl]) => (
             <button
               key={k}
+              aria-pressed={filter === k}
               onClick={() => setFilter(k as Status | "all")}
               className={`border px-4 py-2 font-mono text-[10px] uppercase tracking-[0.22em] transition-colors ${
                 filter === k
@@ -528,6 +552,7 @@ const Admin = () => {
                   : "border-border text-muted-foreground hover:border-primary/50"
               }`}
             >
+              {filter === k && <span aria-hidden="true" className="mr-2">■</span>}
               {lbl}
             </button>
           ))}
@@ -536,7 +561,13 @@ const Admin = () => {
         <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.2fr]">
           {/* List */}
           <div className={`border border-border bg-surface ${mobileDetailOpen ? "hidden lg:block" : ""}`}>
-            {apps.length === 0 ? (
+            {appsLoadError ? (
+              <AppFeedback
+                title="Sentinel-Bewerbungen nicht verfügbar"
+                message="Die Bewerbungen konnten nicht geladen werden. Bitte versuche es erneut."
+                onRetry={() => void load(true)}
+              />
+            ) : apps.length === 0 ? (
               <div className="p-8 text-center text-sm text-muted-foreground">{t("admin.noResults")}</div>
             ) : (
               <ul className="divide-y divide-border">
@@ -555,7 +586,7 @@ const Admin = () => {
                           <span className="truncate text-sm font-medium">{a.full_name}</span>
                         </div>
                         <p className="mt-1 truncate text-xs text-muted-foreground">
-                          {a.case_id} · {a.region} · {new Date(a.created_at).toLocaleDateString()}
+                          {a.case_id} · {a.region} · {new Date(a.created_at).toLocaleDateString("de-DE")}
                         </p>
                       </div>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -564,7 +595,7 @@ const Admin = () => {
                 ))}
               </ul>
             )}
-            {appsHasMore && (
+            {!appsLoadError && appsHasMore && (
               <div className="border-t border-border p-3 text-center">
                 <Button size="sm" variant="outline" onClick={() => void load()}>
                   Weitere Anträge laden
@@ -726,7 +757,13 @@ const Admin = () => {
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-primary">
             Änderungsprotokoll · Custody-Tabellen
           </p>
-          {changes.length === 0 ? (
+          {changesLoadError ? (
+            <AppFeedback
+              title="Änderungsprotokoll nicht verfügbar"
+              message="Die Protokolleinträge konnten nicht geladen werden. Bitte versuche es erneut."
+              onRetry={() => void loadChanges()}
+            />
+          ) : changes.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">Noch keine Änderungen protokolliert.</p>
           ) : (
             <ul className="mt-4 divide-y divide-border">
@@ -765,7 +802,7 @@ const StatusBadge = ({ status }: { status: Status }) => {
     rejected: { lbl: "Abgelehnt", cls: "border-destructive/60 text-destructive" },
   };
   const m = map[status];
-  return <span className={`border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] ${m.cls}`}>{m.lbl}</span>;
+  return <span className={`border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] ${m.cls}`}>{m.lbl}</span>;
 };
 
 export default Admin;

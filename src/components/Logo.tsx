@@ -11,7 +11,7 @@ export const Logo = ({ className = "", to = "/start" }: { className?: string; to
       <span className="font-display text-base font-semibold tracking-tight">
         ExoGuard
       </span>
-      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-muted-foreground">
+      <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
         BioSteward · DE
       </span>
     </div>

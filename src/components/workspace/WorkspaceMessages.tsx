@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquare, Send } from "lucide-react";
 import { useAuth } from "@/hooks/auth-context";
 import { useExternalSupabase } from "@/integrations/external/supabase";
-import { fetchMessageContacts, fetchMyMessages, markMessagesRead, sendMessage, type Message, type MessageContact } from "@/lib/messages";
+import { fetchMessageContacts, fetchMyMessages, sendMessage, type Message, type MessageContact } from "@/lib/messages";
+import { useWorkspace } from "./useWorkspaceData";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AppFeedback } from "@/components/AppFeedback";
@@ -15,6 +16,7 @@ const roleLabel: Record<string, string> = { sentinel: "Pflegestelle", behoerde: 
 export default function WorkspaceMessages() {
   const auth = useAuth();
   const client = useExternalSupabase();
+  const data = useWorkspace();
   const me = auth.user?.id ?? "";
   const allowed = auth.isAdmin || auth.isBehoerde || auth.isSentinel;
   const [contacts, setContacts] = useState<MessageContact[]>([]);
@@ -79,7 +81,7 @@ export default function WorkspaceMessages() {
     if (!unreadIds.length) return true;
     const readAt = new Date().toISOString();
     setMessages((old) => old.map((message) => unreadIds.includes(message.id) ? { ...message, read_at: readAt } : message));
-    void markMessagesRead(client, unreadIds).catch(() => { /* the unread badge may stay; sending is unaffected */ });
+    void data.readMessages(unreadIds).catch(() => { /* the unread badge may stay; sending is unaffected */ });
     return true;
   };
 

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { DocumentAnimal, DocumentCase } from "./catalog";
+import { withAnimalCodes } from "./catalog";
 import type { DocumentOrganization } from "./generic-document";
 
 /** Owner-scoped, versioned archive. Rows are immutable revisions. */
@@ -101,7 +102,9 @@ export function archivedPayload(row: ArchivedDocument) {
   const data = row.data as { values?: unknown; missingFields?: unknown; animals?: unknown; caseFile?: unknown; organization?: unknown };
   const values = data.values && typeof data.values === "object" ? data.values as Record<string, string> : {};
   const missingFields = Array.isArray(data.missingFields) ? data.missingFields.filter((value): value is string => typeof value === "string") : [];
-  const animals = Array.isArray(data.animals) ? data.animals as DocumentAnimal[] : null;
+  const animals = Array.isArray(data.animals)
+    ? data.animals.filter((animal): animal is Partial<DocumentAnimal> => Boolean(animal) && typeof animal === "object" && !Array.isArray(animal)).map(withAnimalCodes)
+    : null;
   const caseFile = data.caseFile && typeof data.caseFile === "object" ? data.caseFile as DocumentCase : null;
   const organization = data.organization && typeof data.organization === "object" ? data.organization as DocumentOrganization : null;
   return { values, missingFields, animals, caseFile, organization };

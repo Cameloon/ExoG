@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
-import { Building2, PawPrint, ShieldCheck, Landmark } from "lucide-react";
+import { Building2, Check, PawPrint, ShieldCheck, Landmark } from "lucide-react";
 import { AuthorityView } from "@/components/dashboard/AuthorityView";
 import { SentinelView } from "@/components/dashboard/SentinelView";
 import { AdminView } from "@/components/dashboard/AdminView";
@@ -42,6 +42,7 @@ const Dashboard = () => {
               {roles.map((r) => (
                 <button
                   key={r.id}
+                  aria-pressed={role === r.id}
                   onClick={() => setRole(r.id)}
                   className={`flex items-center gap-2 bg-surface px-3 py-2 font-mono text-[10px] uppercase tracking-[0.2em] transition-colors ${
                     role === r.id
@@ -51,6 +52,7 @@ const Dashboard = () => {
                 >
                   <r.icon className="h-3 w-3" />
                   {r.label}
+                  {role === r.id && <Check className="h-3 w-3" aria-hidden="true" />}
                 </button>
               ))}
             </div>

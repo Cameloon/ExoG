@@ -7,15 +7,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { LoadingSnake } from "@/components/ui/loading-snake";
 import { AppFeedback } from "@/components/AppFeedback";
 import { INTAKE_TYPES, intakeType, protectionStatus } from "@/lib/animal-workflow";
-import { sniffImage, uploadId } from "@/lib/uploads";
-import { fetchMyShelter } from "@/lib/shelters";
 import { toast } from "@/hooks/use-toast";
-import { useWorkspaceData, type WorkspaceData, type WorkspaceAnimal } from "./useWorkspaceData";
+import { useWorkspace, type WorkspaceData, type WorkspaceAnimal } from "./useWorkspaceData";
 import { useWorkspaceDraft } from "./useWorkspaceDraft";
+import { useWardPhotos } from "./useWardPhotos";
 import { WorkspaceLink as Link } from "./WorkspaceLink";
 import "./desk.css";
 export default function WorkspaceIntake() {
-  const data = useWorkspaceData(); const [params] = useSearchParams();
+  const data = useWorkspace(); const [params] = useSearchParams();
   const editId = params.get("edit"); const animal = data.animals.find(a => a.id === editId);
   if (data.loading) return <LoadingSnake label="Aufnahme vorbereiten" />;
   if (data.error) return <AppFeedback title="Tierdaten nicht geladen" message="Bitte erneut versuchen." onRetry={data.reload} />;
@@ -26,27 +25,21 @@ export default function WorkspaceIntake() {
 export function IntakeForm({ data, animal, onComplete }: { data: WorkspaceData; animal?: WorkspaceAnimal; onComplete?: (animalId: string) => void }) {
   const navigate = useNavigate();
   const [form,setForm] = useState({ case_code: animal?.case_code ?? "", common_name: animal?.common_name ?? "", scientific_name: animal?.scientific_name ?? "", cites_listing: animal?.cites_listing ?? "", intake_type: intakeType(animal?.intake_type), sex: animal?.sex ?? "unbekannt", age_estimate: animal?.age_estimate ?? "", size_estimate: animal?.size_estimate ?? "", region: animal?.region ?? data.auth.region ?? "", origin_context: animal?.origin_context ?? "", background: animal?.background ?? "", care_requirements: animal?.care_requirements ?? "", space_requirements: animal?.space_requirements ?? "", urgency: animal?.urgency ?? "standard", placement_type: animal?.placement_type ?? "pflegestelle", quarantine_status: animal?.quarantine_status ?? "unknown", quarantine_until: animal?.quarantine_until?.slice(0,10) ?? "", legal_custody: animal?.legal_custody ?? false });
-  const [dirty,setDirty] = useState(false); const [busy,setBusy] = useState(false); const [speciesBusy,setSpeciesBusy] = useState(false); const [error,setError] = useState(""); const [files,setFiles] = useState<File[]>([]); const [images,setImages] = useState(animal?.images ?? []); const [urls,setUrls] = useState<Record<string,string>>({}); const [savedPath,setSavedPath] = useState<string | null>(null); const savingRef = useRef(false);
+  const [dirty,setDirty] = useState(false); const [busy,setBusy] = useState(false); const [speciesBusy,setSpeciesBusy] = useState(false); const [error,setError] = useState(""); const [files,setFiles] = useState<File[]>([]); const [images,setImages] = useState(animal?.images ?? []); const { urls } = useWardPhotos(images); const [savedPath,setSavedPath] = useState<string | null>(null); const savingRef = useRef(false);
   useWorkspaceDraft(dirty,busy);
   useEffect(() => { if (savedPath && !dirty && !busy) { if (onComplete) onComplete(savedPath.split("/").at(-1)!); else navigate(savedPath); } },[savedPath,dirty,busy,navigate,onComplete]);
-  useEffect(() => { if (!images.length) return; let active=true; void data.client.storage.from("ward-images").createSignedUrls(images,900).then(({data})=> { if (active) setUrls(Object.fromEntries((data ?? []).flatMap(row=> row.signedUrl && row.path ? [[row.path,row.signedUrl]] : []))); }); return ()=>{active=false;}; },[data.client,images]);
   const update = <K extends keyof typeof form>(key: K,value: typeof form[K]) => {setDirty(true);setForm(f=>({...f,[key]:value}));};
   const textField = (key: keyof typeof form,label:string,required=false) => <label>{label}{required ? " *" : ""}<Input value={String(form[key])} required={required} onChange={e=>update(key,e.target.value as never)} /></label>;
   const save = async (event:React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); if (!data.auth.user || savingRef.current || speciesBusy) return;
     if ([form.case_code,form.common_name,form.background,form.care_requirements,form.space_requirements].some(v=>!v.trim())) {setError("Bitte alle Pflichtangaben ausfüllen.");return;}
     if (data.auth.isBehoerde && !data.auth.region) {setError("Bitte zuerst die Zuständigkeit durch die Administration hinterlegen lassen.");return;}
-    savingRef.current=true;setBusy(true);setError(""); const uploaded:string[]=[];
+    savingRef.current=true;setBusy(true);setError("");
     try {
-      for (const file of files) { const image=await sniffImage(file);if(!image)throw new Error(`${file.name}: Bitte ein unterstütztes Bild bis 10 MB auswählen.`);const path=`${data.auth.user.id}/${uploadId()}.${image.ext}`;const {error}=await data.client.storage.from("ward-images").upload(path,file,{contentType:image.mime,upsert:false});if(error)throw error;uploaded.push(path); }
-      const payload={...form,case_code:form.case_code.trim(),common_name:form.common_name.trim(),scientific_name:form.scientific_name.trim()||null,cites_listing:form.cites_listing.trim()||null,region:data.auth.isBehoerde?data.auth.region:form.region.trim()||null,quarantine_until:form.quarantine_until?new Date(`${form.quarantine_until}T12:00:00`).toISOString():null,images:[...images,...uploaded]};
-      let result;
-      if(animal) result=await data.client.from("ward_listings").update(payload).eq("id",animal.id).select("id,case_code").single();
-      else {const shelter=data.auth.isEinrichtung?await fetchMyShelter(data.client,data.auth.user.id):null;result=await data.client.from("ward_listings").insert({...payload,owner_id:data.auth.user.id,shelter_id:shelter?.id??null}).select("id,case_code").single();}
-      if(result.error)throw result.error;
-      data.setState(state => ({ ...state, animals: animal ? state.animals.map(a => a.id === animal.id ? { ...a, ...payload } : a) : [...state.animals, { ...payload, id: result.data.id, owned: true, owner_id: data.auth.user!.id, shelter_id: data.shelter?.id ?? null, status: "available", age_estimate: payload.age_estimate || null }] }));
-      setDirty(false); toast({title:animal?"Tierakte aktualisiert":"Tier aufgenommen"});setSavedPath(`/workspace/wards/${result.data.id}`);
-    } catch(error) { if(uploaded.length) await data.client.storage.from("ward-images").remove(uploaded).catch(()=>{});setError(error instanceof Error?error.message:"Speichern fehlgeschlagen. Bitte erneut versuchen."); }
+      const payload={...form,case_code:form.case_code.trim(),common_name:form.common_name.trim(),scientific_name:form.scientific_name.trim()||null,cites_listing:form.cites_listing.trim()||null,region:data.auth.isBehoerde?data.auth.region:form.region.trim()||null,quarantine_until:form.quarantine_until?new Date(`${form.quarantine_until}T12:00:00`).toISOString():null,images};
+      const id=await data.saveAnimal(payload,files,animal?.id);
+      setDirty(false); toast({title:animal?"Tierakte aktualisiert":"Tier aufgenommen"});setSavedPath(`/workspace/wards/${id}`);
+    } catch(error) { setError(error instanceof Error?error.message:"Speichern fehlgeschlagen. Bitte erneut versuchen."); }
     finally{setBusy(false);savingRef.current=false;}
   };
   return <div className="desk"><Link to={animal?`/workspace/wards/${animal.id}`:"/workspace/wards"} className="mb-5 inline-block text-sm underline">Zurück {animal?"zur Tierakte":"zum Tierbestand"}</Link><header className="desk-heading"><div><h1>{animal?"Tierakte bearbeiten":"Tier aufnehmen"}</h1><p>Identität, Aufnahme und Versorgung zusammen erfassen. Mit * markierte Angaben sind erforderlich; ungeklärte Sachverhalte bleiben ausdrücklich offen.</p></div></header><form onSubmit={save}><fieldset disabled={busy} className="desk-record"><nav className="desk-record-nav" aria-label="Aufnahmeabschnitte"><a href="#identity">Tier & Identität</a><a href="#origin">Aufnahme & Herkunft</a><a href="#care">Haltung & Versorgung</a><a href="#health">Quarantäne & Status</a><a href="#photos">Fotos</a></nav><div className="desk-record-body">

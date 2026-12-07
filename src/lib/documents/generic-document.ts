@@ -4,7 +4,7 @@ import {
   finalizePages, FlowCursor, makeDocId, nowIso, safeFileBase, sectionHeader, signatureLines, attachmentsTable,
 } from "./doc-kit";
 import type { CatalogTemplate, DocumentAnimal, DocumentCase } from "./catalog";
-import { autoRows, caseRows, STATUS_HINT, STATUS_LABEL } from "./catalog";
+import { animalsForRegister, autoRows, caseRows, STATUS_HINT, STATUS_LABEL } from "./catalog";
 
 export type DocumentOrganization = {
   name: string;
@@ -136,11 +136,7 @@ function dateText(value: string) {
 
 function registerTable(input: GenericDocumentInput) {
   const kind = input.template.register;
-  const animals = kind === "outcome"
-    ? input.animals.filter((animal) => animal.status === "Platziert" || animal.status === "Zurückgezogen")
-    : kind === "stock"
-      ? input.animals.filter((animal) => animal.status !== "Platziert" && animal.status !== "Zurückgezogen")
-      : input.animals;
+  const animals = animalsForRegister(input.animals, kind);
   const rows = animals.map((animal, index) => {
     const subject = `${animal.name} · ${animal.species || "Art nicht dokumentiert"}`;
     if (kind === "stock") return [String(index + 1), animal.caseCode, subject, animal.sex || "—", animal.housing || "—", dateText(animal.createdAt), animal.custody];

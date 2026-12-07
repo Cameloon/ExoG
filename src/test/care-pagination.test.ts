@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { fetchCareLogPage, fetchAllCareLogs } from "@/lib/care-logs";
+import { addCareLog, fetchCareLogPage, fetchAllCareLogs } from "@/lib/care-logs";
 
 function fixture() {
   const rows = Array.from({ length: 105 }, (_, i) => ({
@@ -24,6 +24,29 @@ function fixture() {
 }
 
 describe("care history pagination", () => {
+  it("appends through the lock/hash RPC and returns the server's stored record", async () => {
+    const calls: { path: string; method: string; body: unknown }[] = [];
+    const client = createClient<Database>("https://test.example", "test-key", {
+      auth: { persistSession: false },
+      global: { fetch: async (input, init) => {
+        calls.push({ path: new URL(String(input)).pathname, method: init?.method ?? "GET", body: JSON.parse(String(init?.body)) });
+        return new Response(JSON.stringify([{
+          id: "stored-id", ward_id: "ward", author_name: "Stored author", type: "Beobachtung",
+          note: "Stored note", rationale: "Stored rationale", metrics: { tempC: 28 },
+          hash: "server-chain-hash", created_at: "2026-12-06T09:00:00Z",
+        }]), { headers: { "Content-Type": "application/json" } });
+      } },
+    });
+    const saved = await addCareLog(client, {
+      wardId: "ward", authorName: "Sentinel", type: "Beobachtung", note: "Note", rationale: "Reason", metrics: { tempC: 28 },
+    });
+    expect(calls).toEqual([{
+      path: "/rest/v1/rpc/append_care_log", method: "POST",
+      body: { p_ward_id: "ward", p_author_name: "Sentinel", p_type: "Beobachtung", p_note: "Note", p_rationale: "Reason", p_metrics: { tempC: 28 } },
+    }]);
+    expect(saved).toMatchObject({ author: "Stored author", note: "Stored note", rationale: "Stored rationale", signature: "server-chain-hash", metrics: { tempC: 28 } });
+  });
+
   it("loads only the visible page and walks tied timestamps without duplicates", async () => {
     const {client, requests} = fixture();
     const first = await fetchCareLogPage(client,"ward");

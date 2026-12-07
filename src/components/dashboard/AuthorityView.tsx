@@ -117,11 +117,11 @@ export const AuthorityView = () => {
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-mono text-[11px] text-primary">{c.id}</span>
                     {c.origin === "Zivile Übergabe" && (
-                      <span className="font-mono text-[9px] uppercase tracking-widest text-muted-foreground">· zivil</span>
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">· zivil</span>
                     )}
                     <span className={`md:hidden font-mono text-[10px] uppercase ${statusColor[c.status]}`}>● {c.status}</span>
                     <span className="md:hidden font-mono text-[10px] text-muted-foreground">Anh. {c.cites}</span>
-                    <span className={`md:hidden inline-block border px-2 py-0.5 font-mono text-[9px] uppercase ${riskColor[c.risk]}`}>
+                    <span className={`md:hidden inline-block border px-2 py-0.5 font-mono text-[10px] uppercase ${riskColor[c.risk]}`}>
                       {c.risk}
                     </span>
                   </div>
@@ -289,7 +289,7 @@ export const AuthorityView = () => {
                       </div>
                       <div className="text-right">
                         <div className="font-mono text-sm text-primary">{s.m}</div>
-                        <div className="font-mono text-[9px] uppercase tracking-widest text-muted-foreground">Match</div>
+                        <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Match</div>
                       </div>
                     </div>
                   ))}

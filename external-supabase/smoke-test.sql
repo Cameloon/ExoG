@@ -182,12 +182,12 @@ select case when
   and to_regprocedure('public.archive_document(text,text,text,text,uuid,uuid,uuid[],text,text,text,jsonb,uuid)') is not null
   and (select relrowsecurity from pg_class where oid = 'public.document_archive'::regclass)
   and (select count(*) from pg_policies where schemaname = 'public' and tablename = 'document_archive'
-       and policyname in ('Documents: owner select','Documents: owner insert','Documents: owner update','Documents: owner delete')) = 4
+       and policyname in ('Documents: owner select','Documents: owner insert','Documents: owner delete')) = 3
   and has_function_privilege('authenticated','public.archive_document(text,text,text,text,uuid,uuid,uuid[],text,text,text,jsonb,uuid)','EXECUTE')
   and not has_function_privilege('anon','public.archive_document(text,text,text,text,uuid,uuid,uuid[],text,text,text,jsonb,uuid)','EXECUTE')
   and has_table_privilege('authenticated','public.document_archive','SELECT')
   and has_table_privilege('authenticated','public.document_archive','INSERT')
-  and has_table_privilege('authenticated','public.document_archive','UPDATE')
+  and not has_table_privilege('authenticated','public.document_archive','UPDATE')
   and has_table_privilege('authenticated','public.document_archive','DELETE')
   and not has_table_privilege('anon','public.document_archive','SELECT')
   and exists (select 1 from pg_constraint where conrelid = 'public.document_archive'::regclass and conname = 'document_archive_version_unique')
@@ -203,6 +203,18 @@ select case when (
                         'created_at','updated_at')
 ) = 18 then 'ok' else 'FAIL: document_archive columns incomplete' end as document_archive_columns;
 
+select case when
+  exists (select 1 from pg_trigger where tgrelid = 'public.care_logs'::regclass
+    and tgname = 'care_logs_validate_insert' and tgenabled = 'O' and tgtype = 7)
+  and exists (select 1 from pg_trigger where tgrelid = 'public.document_archive'::regclass
+    and tgname = 'document_archive_validate_access' and tgenabled = 'O' and tgtype = 7)
+  and exists (select 1 from pg_trigger where tgrelid = 'public.document_archive'::regclass
+    and tgname = 'document_archive_revision_integrity' and tgenabled = 'O' and tgtype = 7)
+  and not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'document_archive'
+    and policyname = 'Documents: owner update')
+  and not has_table_privilege('authenticated','public.document_archive','UPDATE')
+then 'ok' else 'FAIL: integrity migrations 00046/00047 missing or incomplete' end as care_document_integrity;
+
 -- Internal messages (00045).
 select case when
   to_regclass('public.messages') is not null
@@ -216,7 +228,9 @@ select case when
   and not has_function_privilege('anon','public.can_message(text,text)','EXECUTE')
   and not has_function_privilege('anon','public.list_message_contacts()','EXECUTE')
   and has_table_privilege('authenticated','public.messages','SELECT')
-  and has_table_privilege('authenticated','public.messages','INSERT')
+  and has_column_privilege('authenticated','public.messages','sender_id','INSERT')
+  and has_column_privilege('authenticated','public.messages','recipient_id','INSERT')
+  and has_column_privilege('authenticated','public.messages','body','INSERT')
   and has_column_privilege('authenticated','public.messages','read_at','UPDATE')
 then 'ok' else 'FAIL: messages migration 00045 missing or incomplete' end as messages_workflow;
 

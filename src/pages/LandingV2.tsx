@@ -299,7 +299,7 @@ export const LandingV2 = () => {
                         ["Status", "Vermittlung"],
                       ].map(([k, v]) => (
                         <div key={k} className="px-4 py-3">
-                          <div className="font-mono text-[9px] uppercase tracking-[0.2em] text-muted-foreground">{k}</div>
+                          <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{k}</div>
                           <div className="mt-1 text-sm font-medium">{v}</div>
                         </div>
                       ))}
@@ -426,7 +426,7 @@ export const LandingV2 = () => {
                         aria-pressed={step === i}
                         aria-label={`Schritt ${s.n}: ${s.title}`}
                         aria-expanded={step === i}
-                        className={`v2node flex w-full flex-col items-stretch justify-between gap-2 p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-[148px] lg:gap-3 lg:p-3 ${i === step ? "v2node-on" : ""}`}
+                        className={`v2node flex w-full flex-col items-stretch justify-between gap-2 p-2.5 text-left transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-[148px] lg:gap-3 lg:p-3 ${i === step ? "v2node-on" : ""}`}
                       >
                         <span className="flex items-center justify-between gap-2">
                           <span className={`font-mono text-[11px] ${i <= step ? "v2a" : "text-muted-foreground"}`}>{s.n}</span>

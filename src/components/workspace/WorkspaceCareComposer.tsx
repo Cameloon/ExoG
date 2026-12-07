@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { CareLog } from "@/lib/dashboard-data";
-import { RATIONALE_RULES, validateRationale } from "@/lib/care-log-validation";
+import { CARE_METRIC_RANGES, RATIONALE_RULES, careMetricsFromFields, validateRationale } from "@/lib/care-log-validation";
 
 type Props = {
   type: CareLog["type"]; onType: (value: CareLog["type"]) => void;
@@ -14,7 +14,7 @@ type Props = {
   humidity: string; onHumidity: (value: string) => void;
   feedItem: string; onFeedItem: (value: string) => void;
   feedAmountG: string; onFeedAmountG: (value: string) => void;
-  behavior: string; onBehavior: (value: NonNullable<CareLog["metrics"]>["behavior"] | "") => void;
+  behavior: NonNullable<CareLog["metrics"]>["behavior"] | ""; onBehavior: (value: NonNullable<CareLog["metrics"]>["behavior"] | "") => void;
   saving: boolean; error: string | null; onSave: () => void;
 };
 const actions = [
@@ -29,14 +29,10 @@ export function WorkspaceCareComposer(p: Props) {
   const id = useId();
   const [water, setWater] = useState(false);
   const rule = RATIONALE_RULES[p.type];
-  const validation = validateRationale(p.type, p.rationale, {
-    feedItem: p.feedItem.trim() || undefined,
-    tempC: p.tempC.trim() ? Number(p.tempC) : undefined,
-    humidity: p.humidity.trim() ? Number(p.humidity) : undefined,
-  });
+  const validation = validateRationale(p.type, p.rationale, careMetricsFromFields(p));
   const field = (key: string, label: string, value: string, change: (value: string) => void, placeholder: string, number = false) => (
     <div><label htmlFor={`${id}-${key}`} className="text-xs text-muted-foreground">{label}</label>
-      <Input id={`${id}-${key}`} value={value} onChange={e => change(e.target.value)} type={number ? "number" : "text"} step={number ? "any" : undefined} placeholder={placeholder} className="mt-2" /></div>
+      <Input id={`${id}-${key}`} value={value} onChange={e => change(e.target.value)} type={number ? "number" : "text"} step={number ? "any" : undefined} min={key === "temp" ? CARE_METRIC_RANGES.tempC.min : key === "humidity" ? CARE_METRIC_RANGES.humidity.min : key === "amount" ? CARE_METRIC_RANGES.feedAmountG.min : undefined} max={key === "temp" ? CARE_METRIC_RANGES.tempC.max : key === "humidity" ? CARE_METRIC_RANGES.humidity.max : key === "amount" ? CARE_METRIC_RANGES.feedAmountG.max : undefined} placeholder={placeholder} className="mt-2" /></div>
   );
   return <form className="workspace-composer" onSubmit={e => { e.preventDefault(); p.onSave(); }}>
     <h4 className="text-lg font-medium">Versorgung erfassen</h4>

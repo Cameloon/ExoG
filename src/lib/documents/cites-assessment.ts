@@ -1,5 +1,7 @@
 import { protectionStatus } from "../animal-workflow";
 import type { DocumentAnimal } from "./catalog";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 
 export type CitesReference = {
   full_name: string;
@@ -15,6 +17,33 @@ export type DocumentNeed = {
   reason: string;
   missing: string[];
 };
+
+export async function fetchCitesReferences(client: SupabaseClient<Database>, speciesNames: string[]): Promise<Record<string, CitesReference>> {
+  const names = [...new Set(speciesNames.map((name) => name.trim()).filter(Boolean))];
+  if (!names.length) return {};
+  const { data, error } = await client.from("cites_species")
+    .select("full_name,rank,class_name,current_listing,cites_accepted")
+    .in("full_name", names).eq("cites_accepted", true);
+  if (error) throw error;
+  return Object.fromEntries((data ?? []).map((row) => [row.full_name.trim().toLocaleLowerCase(), row]));
+}
+
+export function aggregateDocumentNeeds(animals: DocumentAnimal[], references: Record<string, CitesReference> = {}, hasCase = false) {
+  const collected = new Map<string, DocumentNeed & { names: string[] }>();
+  for (const animal of animals) for (const need of assessDocumentNeeds(animal, references[animal.species.trim().toLocaleLowerCase()])) {
+    const prior = collected.get(need.templateId);
+    if (prior) {
+      prior.names.push(animal.name);
+      prior.missing = [...new Set([...prior.missing, ...need.missing])];
+      if (need.level === "recommended") prior.level = "recommended";
+    } else collected.set(need.templateId, { ...need, names: [animal.name] });
+  }
+  if (hasCase) collected.set("beh-statusbericht", {
+    templateId: "beh-statusbericht", level: "recommended", reason: "Gemeinsamen Vorgang für die Behörde dokumentieren.",
+    missing: [], names: animals.map((animal) => animal.name),
+  });
+  return [...collected.values()];
+}
 
 /** CITES is a taxonomic reference. It cannot prove the EU annex, BArtSchV exemptions,
  * origin, or whether a particular transfer is commercial or cross-border. */
@@ -36,16 +65,16 @@ export function assessDocumentNeeds(animal: DocumentAnimal, reference?: CitesRef
   ];
 
   add("tier-stammblatt", "recommended", "Stammdaten und Verbleib gehören in die Tierakte.");
-  if (animal.intake.startsWith("Beschlagnahmung")) {
+  if (animal.intakeKind === "confiscated") {
     add("beh-sicherstellung", "recommended", "Aufnahme als Sicherstellung erfasst.");
     add("tier-verwahrstatus", "recommended", "Eigentum und Verfügungsbefugnis getrennt dokumentieren.");
-  } else if (animal.intake === "Fundtier") {
+  } else if (animal.intakeKind === "found") {
     add("beh-fundtier", "recommended", "Aufnahme als Fundtier erfasst.");
     add("beh-fundanzeige", "check", "Fundmeldung und örtliche Zuständigkeit prüfen.", ["Zuständige Fundbehörde prüfen"]);
-  } else if (animal.intake !== "Aufnahmegrund ungeklärt") {
+  } else if (animal.intakeKind === "surrendered" || animal.intakeKind === "transferred") {
     add("tier-aufnahme", "recommended", "Übergabe bei Aufnahme dokumentieren.");
   }
-  if (animal.custody.startsWith("Behördliche")) add("beh-unterbringung", "recommended", "Behördliche Verwahrung ist erfasst.");
+  if (animal.custodyKind === "authority") add("beh-unterbringung", "recommended", "Behördliche Verwahrung ist erfasst.");
 
   if (listed) {
     add("tier-herkunft", "recommended", "Herkunft und vorhandene Berechtigungsbelege für die Nachweisprüfung zusammenstellen (§ 46 BNatSchG).", [
@@ -67,7 +96,7 @@ export function assessDocumentNeeds(animal: DocumentAnimal, reference?: CitesRef
     const missing = [...statusChecks, "Ausnahmen nach BArtSchV Anlage 5 und landesrechtliche Vorgaben prüfen"];
     add("art-bestandsanzeige", "check", reason, missing);
     add("art-zugang", "check", reason, missing);
-    if (animal.status === "Platziert" || animal.status === "Zurückgezogen") add("art-abgang", "check", reason, missing);
+    if (animal.statusKind === "placed" || animal.statusKind === "withdrawn") add("art-abgang", "check", reason, missing);
     add("tier-kennzeichnung", "check", "Kennzeichnung nur für Arten nach BArtSchV Anlage 6 prüfen.", ["Art in Anlage 6 und vorhandenes Kennzeichen prüfen"]);
   }
   if (status.kind === "eu" && animal.listing.toUpperCase() === "A") {
@@ -75,7 +104,7 @@ export function assessDocumentNeeds(animal: DocumentAnimal, reference?: CitesRef
   } else if (listed) {
     add("art-vermarktung", "check", "EU-Anhang ist aus dem CITES-Datensatz nicht ableitbar; Vermarktung separat prüfen.", ["EU-Anhang", "Kommerzielle Handlung"]);
   }
-  if (animal.quarantine.includes("Quarantäne") || animal.quarantine.includes("Verdacht")) add("tier-quarantaene", "recommended", "Quarantäne oder Verdacht ist dokumentiert.");
-  if (animal.status === "Platziert" || animal.status === "Zurückgezogen") add("tier-abgabe", "recommended", "Abgabe oder Rückzug ist im Tierstatus erfasst.");
+  if (animal.quarantineKind !== "unknown") add("tier-quarantaene", "recommended", "Quarantäne oder Verdacht ist dokumentiert.");
+  if (animal.statusKind === "placed" || animal.statusKind === "withdrawn") add("tier-abgabe", "recommended", "Abgabe oder Rückzug ist im Tierstatus erfasst.");
   return result;
 }

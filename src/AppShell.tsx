@@ -2,7 +2,7 @@ import { AppAppearanceContext } from "@/hooks/app-appearance";
 // Auth-gated shell. Imported lazily from App.tsx so the ~90 kB gz Clerk
 // runtime is only fetched when a visitor actually hits an auth route —
 // public landing pages render without it.
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthenticateWithRedirectCallback, ClerkProvider } from "@clerk/clerk-react";
 import { AuthProvider } from "@/hooks/useAuth";
@@ -19,7 +19,7 @@ const WorkspaceIntake = lazy(() => import("./components/workspace/WorkspaceIntak
 const WorkspaceSettings = lazy(() => import("./components/workspace/WorkspaceSettings"));
 const WorkspaceNetwork = lazy(() => import("./components/workspace/WorkspaceNetwork"));
 const WorkspaceMessages = lazy(() => import("./components/workspace/WorkspaceMessages"));
-const WorkspaceDesk = lazy(() => import("./components/workspace/WorkspaceWorkbench"));
+const WorkspaceWorkbench = lazy(() => import("./components/workspace/WorkspaceWorkbench"));
 const AccessOverview = lazy(() => import("./pages/AccessOverview.tsx"));
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
 const SentinelPath = lazy(() => import("./pages/SentinelPath.tsx"));
@@ -79,6 +79,14 @@ const AppShellRoot = () => {
   const { accent: acc } = useAccentTheme();
   const location = useLocation();
   const inWorkspace = location.pathname.startsWith("/workspace");
+  const previousPath = useRef(location.pathname);
+
+  useEffect(() => {
+    if (previousPath.current === location.pathname) return;
+    previousPath.current = location.pathname;
+    const frame = requestAnimationFrame(() => document.getElementById("main")?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [location.pathname]);
 
   return (
     <AppAppearanceContext.Provider value={acc}>
@@ -108,22 +116,22 @@ const AppShellRoot = () => {
                 <Route path="/admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
                 <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
                 <Route path="/workspace" element={<RequireAuth><WorkspaceShell /></RequireAuth>}>
-                  <Route index element={<WorkspaceDesk />} />
-                  <Route path="dashboard" element={<WorkspaceDesk />} />
+                  <Route index element={<WorkspaceWorkbench />} />
+                  <Route path="dashboard" element={<WorkspaceWorkbench />} />
                   <Route path="access" element={<AccessOverview />} />
-                  <Route path="care" element={<WorkspaceDesk area="care" />} />
-                  <Route path="housing" element={<WorkspaceDesk area="housing" />} />
-                  <Route path="documents" element={<WorkspaceDesk area="documents" />} />
-                  <Route path="placements" element={<WorkspaceDesk area="placements" />} />
-                  <Route path="contacts" element={<WorkspaceDesk area="contacts" />} />
-                  <Route path="authority" element={<WorkspaceDesk area="authority" />} />
-                  <Route path="identification" element={<WorkspaceDesk area="identification" />} />
+                  <Route path="care" element={<WorkspaceWorkbench area="care" />} />
+                  <Route path="housing" element={<WorkspaceWorkbench area="housing" />} />
+                  <Route path="documents" element={<WorkspaceWorkbench area="documents" />} />
+                  <Route path="placements" element={<WorkspaceWorkbench area="placements" />} />
+                  <Route path="contacts" element={<WorkspaceWorkbench area="contacts" />} />
+                  <Route path="authority" element={<WorkspaceWorkbench area="authority" />} />
+                  <Route path="identification" element={<WorkspaceWorkbench area="identification" />} />
                   <Route path="messages" element={<WorkspaceMessages />} />
-                  <Route path="wards" element={<WorkspaceDesk area="animals" />} />
+                  <Route path="wards" element={<WorkspaceWorkbench area="animals" />} />
                   <Route path="wards/manage" element={<WorkspaceIntake />} />
                   <Route path="wards/advanced" element={<Wards />} />
-                  <Route path="wards/:id" element={<WorkspaceDesk area="animal" />} />
-                  <Route path="behoerde" element={<WorkspaceDesk area="authority" />} />
+                  <Route path="wards/:id" element={<WorkspaceWorkbench area="animal" />} />
+                  <Route path="behoerde" element={<WorkspaceWorkbench area="authority" />} />
                   <Route path="behoerde/vorgang" element={<Behoerde />} />
                   <Route path="sentinels" element={<WorkspaceNetwork sentinels />} />
                   <Route path="sentinels/details" element={<BehoerdeNetwork />} />

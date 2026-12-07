@@ -1,5 +1,5 @@
 -- Live smoke test for shared case files (00042), the versioned document
--- archive (00043) and the case-file grant repair (00044). Run in the Supabase
+-- archive (00043), case-file grants (00044), and integrity (00046/00047). Run in the Supabase
 -- SQL Editor after those migrations.
 -- Everything runs in one transaction and is rolled back: no live records remain.
 -- Requires at least one ward_listings row; its owner is used with simulated JWT.
@@ -66,6 +66,45 @@ begin
   if v_version <> 2 then
     raise exception 'SMOKE: Versionskette falsch (%). Erwartet: 2', v_version;
   end if;
+
+  begin
+    perform public.archive_document(
+      'fremde-vorlage', 'Unzulässige Revision', 'animal', 'draft',
+      v_ward, null, array[v_ward], null, null, null, '{}'::jsonb, v_next
+    );
+    raise exception 'SMOKE: Fremde Vorlage als Revision akzeptiert';
+  exception when check_violation then null;
+  end;
+  begin
+    perform public.archive_document(
+      'tier-stammblatt', 'Unzulässiger Kontext', 'animal', 'draft',
+      v_ward, null, '{}'::uuid[], null, null, null, '{}'::jsonb, v_next
+    );
+    raise exception 'SMOKE: Geänderte Tiermenge als Revision akzeptiert';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.document_archive set status = 'final' where id = v_next;
+    raise exception 'SMOKE: Archivversion direkt geändert';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.append_care_log(v_ward, 'Smoke', 'Klima', '', '', '{"tempC":999}'::jsonb);
+    raise exception 'SMOKE: Leerer Pflegeeintrag akzeptiert';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.append_care_log(
+      v_ward, 'Smoke', 'Klima', 'Temperatur geprüft',
+      'Temperatur am Thermostat korrigiert und stabil.', '{"tempC":999}'::jsonb
+    );
+    raise exception 'SMOKE: Unzulässiger Messwert akzeptiert';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.append_care_log(
+    v_ward, 'Smoke', 'Klima', 'Temperatur geprüft',
+    'Temperatur am Thermostat korrigiert und stabil.', '{"tempC":28.5}'::jsonb
+  );
 
   raise notice 'SMOKE ok: Tier %, Fallakte %, Dokumentversion %', v_ward, v_case, v_version;
 end $$;

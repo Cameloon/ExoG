@@ -142,8 +142,8 @@ export const IdentificationQueue = () => {
                     {(votes[r.id] ?? []).map((v) => (
                       <li key={v.id} className="border border-border bg-background px-2 py-1 text-[11px]">
                         <span className="italic">{v.species}</span>
-                        {v.listing && <span className="ml-1 font-mono text-[9px] uppercase text-primary">CITES {v.listing}</span>}
-                        <span className="ml-1 font-mono text-[9px] text-muted-foreground">· {v.confidence}</span>
+                        {v.listing && <span className="ml-1 font-mono text-[10px] uppercase text-primary">CITES {v.listing}</span>}
+                        <span className="ml-1 font-mono text-[10px] text-muted-foreground">· {v.confidence}</span>
                       </li>
                     ))}
                   </ul>

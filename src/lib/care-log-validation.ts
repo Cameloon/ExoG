@@ -3,6 +3,31 @@
 // behördlichen PDF/JSON-Export (Audit-Nachweis) verwendet.
 import type { CareLog } from "@/lib/dashboard-data";
 
+export const CARE_METRIC_RANGES = {
+  tempC: { min: -50, max: 60, label: "Temperatur" },
+  humidity: { min: 0, max: 100, label: "Luftfeuchte" },
+  feedAmountG: { min: 0, max: 100000, label: "Futtermenge" },
+} as const;
+
+export type CareMetricFields = {
+  tempC: string;
+  humidity: string;
+  feedItem: string;
+  feedAmountG: string;
+  behavior: NonNullable<CareLog["metrics"]>["behavior"] | "";
+};
+
+export function careMetricsFromFields(fields: CareMetricFields): NonNullable<CareLog["metrics"]> {
+  const number = (value: string) => value.trim() ? Number(value) : undefined;
+  return {
+    tempC: number(fields.tempC),
+    humidity: number(fields.humidity),
+    feedAmountG: number(fields.feedAmountG),
+    feedItem: fields.feedItem.trim() || undefined,
+    behavior: fields.behavior || undefined,
+  };
+}
+
 export type RationaleRule = {
   minLen: number;
   hint: string;
@@ -65,20 +90,28 @@ export type ValidationResult = {
 };
 
 /** Typabhängige Messwert-Pflichten (audit-relevant: ein "KONFORM" ohne Messwerte wäre wertlos). */
-function metricIssue(type: CareLog["type"], metrics?: CareLog["metrics"]): string | null {
-  if (type === "Klima") {
-    if (!metrics || (metrics.tempC === undefined && metrics.humidity === undefined)) {
-      return "Messwerte fehlen (Temperatur oder Luftfeuchte).";
+function metricIssues(type: CareLog["type"], metrics?: CareLog["metrics"]): string[] {
+  const issues: string[] = [];
+  for (const key of Object.keys(CARE_METRIC_RANGES) as (keyof typeof CARE_METRIC_RANGES)[]) {
+    const value = metrics?.[key];
+    const { min, max, label } = CARE_METRIC_RANGES[key];
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max)) {
+      issues.push(`${label}: Wert zwischen ${min} und ${max} eingeben.`);
     }
   }
-  if (type === "Fütterung" && !metrics?.feedItem) {
-    return "Futterart fehlt (Futter/Annahme dokumentieren).";
+  if (type === "Klima") {
+    if (!metrics || (metrics.tempC == null && metrics.humidity == null)) {
+      issues.push("Messwerte fehlen (Temperatur oder Luftfeuchte).");
+    }
   }
-  return null;
+  if (type === "Fütterung" && (typeof metrics?.feedItem !== "string" || !metrics.feedItem.trim())) {
+    issues.push("Futterart fehlt (Futter/Annahme dokumentieren).");
+  }
+  return issues;
 }
 
 export function validateRationale(type: CareLog["type"], text: string, metrics?: CareLog["metrics"]): ValidationResult {
-  const rule = RATIONALE_RULES[type];
+  const rule = Object.prototype.hasOwnProperty.call(RATIONALE_RULES, type) ? RATIONALE_RULES[type] : undefined;
   const trimmed = (text ?? "").trim();
   const t = trimmed.toLowerCase();
   const length = trimmed.length;
@@ -112,8 +145,7 @@ export function validateRationale(type: CareLog["type"], text: string, metrics?:
     if (g.any.some((kw) => t.includes(kw))) covered.push(g.label);
     else missing.push(g.label);
   }
-  const metr = metricIssue(type, metrics);
-  if (metr) missing.push(metr);
+  missing.push(...metricIssues(type, metrics));
   return {
     ok: missing.length === 0,
     missing,

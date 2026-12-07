@@ -392,7 +392,7 @@ const BehoerdeVerwaltung = () => {
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <span className="font-medium">{r.common_name}</span>
-                              <span className={`font-mono text-[9px] uppercase tracking-[0.18em] ${r.status === "open" ? "text-warning" : "text-success"}`}>
+                              <span className={`font-mono text-[10px] uppercase tracking-[0.18em] ${r.status === "open" ? "text-warning" : "text-success"}`}>
                                 {r.status === "open" ? "offen" : "bestätigt"}
                               </span>
                             </div>
@@ -417,8 +417,8 @@ const BehoerdeVerwaltung = () => {
                             {votes.map((v) => (
                               <li key={v.id} className="border border-border bg-background px-2 py-1 text-[11px]">
                                 <span className="italic">{v.species}</span>
-                                {v.listing && <span className="ml-1 font-mono text-[9px] uppercase text-primary">CITES {v.listing}</span>}
-                                <span className="ml-1 font-mono text-[9px] text-muted-foreground">· {v.confidence}</span>
+                                {v.listing && <span className="ml-1 font-mono text-[10px] uppercase text-primary">CITES {v.listing}</span>}
+                                <span className="ml-1 font-mono text-[10px] text-muted-foreground">· {v.confidence}</span>
                               </li>
                             ))}
                           </ul>

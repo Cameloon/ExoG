@@ -914,7 +914,7 @@ const ApprovedView = ({
                       : <div className="h-full w-full animate-pulse bg-muted" />)
                       : <div className="flex h-full w-full items-center justify-center text-muted-foreground"><ImagePlus className="h-5 w-5" /></div>}
                     {(w.images?.length ?? 0) > 1 && (
-                      <span className="absolute bottom-1 right-1 bg-black/60 px-1.5 py-0.5 font-mono text-[9px] text-white">+{w.images.length - 1}</span>
+                      <span className="absolute bottom-1 right-1 bg-black/60 px-1.5 py-0.5 font-mono text-[10px] text-white">+{w.images.length - 1}</span>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -954,24 +954,24 @@ const ApprovedView = ({
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
-                  <span className={`inline-block border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] ${
+                  <span className={`inline-block border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] ${
                     w.placement_type === "pflegestelle" ? "border-warning/40 bg-warning/10 text-warning" : "border-border bg-muted text-muted-foreground"
                   }`}>
                     {placementLabel[w.placement_type]}
                   </span>
                   {w.legal_custody && (
-                    <span className="inline-block border border-warning/40 bg-warning/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-warning">
+                    <span className="inline-block border border-warning/40 bg-warning/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-warning">
                       Amtliche Verwahrung
                     </span>
                   )}
-                  <span className={`inline-block border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] ${quarantineTone[w.quarantine_status]}`}>
+                  <span className={`inline-block border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] ${quarantineTone[w.quarantine_status]}`}>
                     {quarantineLabel[w.quarantine_status]}
                     {w.quarantine_status === "in_quarantine" && w.quarantine_until && (
                       <span className="normal-case"> bis {new Date(w.quarantine_until).toLocaleDateString("de-DE")}</span>
                     )}
                   </span>
                   {w.lab_report_path && (
-                    <span className="inline-flex items-center gap-1 border border-border bg-muted px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 border border-border bg-muted px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
                       <FileCheck2 className="h-2.5 w-2.5 text-success" /> Laborbefund
                     </span>
                   )}
@@ -1498,7 +1498,7 @@ const WardForm = ({
               >
                 <X className="h-3 w-3" />
               </button>
-              <span className="absolute bottom-1 left-1 bg-primary px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-primary-foreground">
+              <span className="absolute bottom-1 left-1 bg-primary px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-primary-foreground">
                 Neu
               </span>
             </div>

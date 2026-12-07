@@ -10,6 +10,11 @@ export const INTAKE_TYPES = {
 export type IntakeType = keyof typeof INTAKE_TYPES;
 export type DocumentKey = "seizure" | "found" | "intake" | "adoption" | "cites" | "report";
 
+const documentKeys: readonly DocumentKey[] = ["seizure", "found", "intake", "adoption", "cites", "report"];
+export function parseDocumentKey(value: unknown): DocumentKey | null {
+  return documentKeys.find((key) => key === value) ?? null;
+}
+
 export function intakeType(value?: string | null): IntakeType {
   return value && Object.prototype.hasOwnProperty.call(INTAKE_TYPES, value) ? value as IntakeType : "unknown";
 }

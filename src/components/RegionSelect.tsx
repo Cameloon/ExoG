@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Label } from "@/components/ui/label";
 import { BUNDESLAENDER, LANDKREISE } from "@/lib/germanRegions";
 
@@ -20,12 +21,15 @@ export const RegionSelect = ({
 }: Props) => {
   const districts = state ? LANDKREISE[state] ?? [] : [];
   const isCityState = districts.length === 0;
+  const stateId = useId();
+  const districtId = useId();
 
   return (
     <div className="grid gap-5 md:grid-cols-2">
       <div>
-        <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">{stateLabel}</Label>
+        <Label htmlFor={stateId} className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">{stateLabel}</Label>
         <select
+          id={stateId}
           value={state}
           onChange={(e) => onState(e.target.value)}
           required={required}
@@ -37,15 +41,17 @@ export const RegionSelect = ({
       </div>
 
       <div>
-        <Label className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">{districtLabel}</Label>
+        <Label htmlFor={districtId} className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">{districtLabel}</Label>
         {isCityState ? (
           <input
+            id={districtId}
             value={district}
             onChange={(e) => onDistrict(e.target.value)}
             placeholder="Stadt (z.B. Berlin)" className="mt-2 h-10 w-full border border-border bg-background px-3 text-sm"
           />
         ) : (
           <select
+            id={districtId}
             value={district}
             onChange={(e) => onDistrict(e.target.value)}
             required={required}

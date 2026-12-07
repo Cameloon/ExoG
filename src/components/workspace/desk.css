@@ -34,7 +34,7 @@ a.desk-row:hover{background:hsl(var(--secondary))}
 .desk-table a{font-weight:500;text-decoration:underline;text-underline-offset:4px}
 .desk-status{display:inline-flex;align-items:center;gap:7px;font-size:12px;line-height:1.5}
 .desk-status::before{content:"";height:5px;width:5px;flex-shrink:0;background:currentColor}
-.desk-critical{color:hsl(var(--destructive))}.desk-warning{color:hsl(var(--warning))}
+.desk-critical{color:hsl(var(--destructive-text))}.desk-warning{color:hsl(var(--warning))}
 .desk-empty{padding:40px 20px;border-block:1px solid var(--desk-line);text-align:center}.desk-empty h2{font-size:18px}.desk-empty p{margin:10px auto 18px;max-width:55ch;font-size:14px;color:hsl(var(--muted-foreground));line-height:1.6}
 .desk-inline-form{padding:24px;background:hsl(var(--surface));border:1px solid var(--desk-line);margin:20px 0}.desk-inline-form h2{font-size:18px;margin-bottom:18px}
 .desk-fields{display:grid;grid-template-columns:1fr 1fr;gap:18px}.desk-fields label{display:grid;gap:8px;font-size:13px;min-width:0}.desk-fields .wide{grid-column:1/-1}

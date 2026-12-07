@@ -301,7 +301,7 @@ const SentinelNetwork = () => {
                           <Link to={`/shelters/${s.id}`} className="font-medium hover:text-primary transition-colors">{s.name}</Link>
                           <p className="mt-1 flex items-center gap-1 truncate text-xs text-muted-foreground">
                             {s.kind === "gov" && (
-                              <span className="border border-primary/40 bg-primary/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-primary">Behörde</span>
+                              <span className="border border-primary/40 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-primary">Behörde</span>
                             )}
                             <MapPin className="h-3 w-3" /> {s.region}
                           </p>

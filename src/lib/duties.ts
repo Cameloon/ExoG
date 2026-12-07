@@ -87,7 +87,6 @@ export async function addDuty(client: Client, input: NewDuty): Promise<Duty> {
 export async function setDutyDone(client: Client, id: string, done: boolean): Promise<void> {
   const { error } = await client.from("duties").update({ done }).eq("id", id);
   if (error) throw error;
-  window.dispatchEvent(new Event("workspace:board-refresh"));
 }
 
 /** Care-log counts per day for the last 7 days, oldest → newest. */

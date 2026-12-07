@@ -9,11 +9,11 @@ export const V2_CSS = `@import url('https://fonts.googleapis.com/css2?family=Gei
   --popover:63 100% 100%; --popover-foreground:200 14% 4%;
   --primary:69 0% 24%; --primary-foreground:150 0% 93%;
   --secondary:240 18% 98%; --secondary-foreground:240 6% 10%;
-  --muted:68 0% 92%; --muted-foreground:120 0% 46%;
+  --muted:68 0% 92%; --muted-foreground:120 0% 38%;
   --accent:60 0% 92%; --accent-foreground:223 38% 15%;
-  --border:68 0% 90%; --input:69 0% 95%; --ring:0 0% 0%;
+  --border:68 0% 90%; --input:69 0% 54%; --ring:0 0% 0%;
   --radius:0rem;
-  --success:152 55% 30%;
+  --success:152 55% 30%; --destructive-text:0 72% 38%;
   --v2a:45 93% 47%; --v2ai:25 90% 36%;
   /* bklit chart tokens (stone scale, light) — dieselbe Art, Akzente zu setzen */
   --chart-1:30 6% 25%; --chart-2:25 5% 45%; --chart-3:24 3% 65%;
@@ -26,10 +26,10 @@ html.dark .v2scope{
   --popover:227 12% 12%; --popover-foreground:180 20% 98%;
   --primary:192 11% 90%; --primary-foreground:197 13% 10%;
   --secondary:227 12% 15%; --secondary-foreground:180 20% 98%;
-  --muted:230 12% 19%; --muted-foreground:224 8% 54%;
+  --muted:230 12% 19%; --muted-foreground:224 8% 62%;
   --accent:229 12% 18%; --accent-foreground:180 20% 98%;
-  --border:224 12% 16%; --input:224 12% 16%; --ring:225 84% 60%;
-  --success:145 50% 45%;
+  --border:224 12% 16%; --input:224 12% 40%; --ring:225 84% 60%;
+  --success:145 50% 45%; --destructive-text:0 70% 58%;
   --v2a:45 93% 47%; --v2ai:43 96% 60%;
   /* bklit chart tokens (zinc scale, dark) */
   --chart-1:240 4% 16%; --chart-2:240 5% 34%; --chart-3:240 4% 46%;
@@ -67,17 +67,22 @@ html.dark .v2scope[data-acc="lagoon"]{
 .v2scope[data-app-v2]{
   --primary:var(--v2a);
   --primary-foreground:200 14% 4%;
-  --ring:var(--v2a);
+  --ring:var(--v2ai);
   --accent:var(--v2a);
   --accent-foreground:200 14% 4%;
 }
 html.dark .v2scope[data-app-v2]{
   --primary:var(--v2a);
   --primary-foreground:200 14% 4%;
-  --ring:var(--v2a);
+  --ring:var(--v2ai);
   --accent:var(--v2a);
   --accent-foreground:200 14% 4%;
 }
+/* Bright accents are fills; the paired ink token keeps text and focus legible. */
+.v2scope[data-app-v2] .text-primary,
+.v2scope[data-app-v2] .hover\\:text-primary:hover{color:hsl(var(--v2ai));}
+.v2scope[data-app-v2] .border-primary{border-color:hsl(var(--v2ai));}
+.v2scope .text-destructive{color:hsl(var(--destructive-text));}
 .v2a{ color:hsl(var(--v2ai)); }
 .v2ab{ background-color:hsl(var(--v2a)); }
 .v2aglow{ background-color:hsl(var(--v2a) / .15); }

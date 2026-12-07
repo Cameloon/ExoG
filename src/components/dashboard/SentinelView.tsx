@@ -773,7 +773,7 @@ export const SentinelView = ({ live = false, initialTab = "overview" }: { live?:
                     ))}
                     <label className={`flex h-20 w-24 cursor-pointer flex-col items-center justify-center gap-1 border border-dashed border-border bg-background text-muted-foreground transition-colors hover:border-primary hover:text-primary ${photoBusy ? "pointer-events-none opacity-50" : ""}`}>
                       <ImagePlus className="h-4 w-4" />
-                      <span className="font-mono text-[9px] uppercase tracking-[0.15em]">Hinzufügen</span>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.15em]">Hinzufügen</span>
                       <input
                         type="file"
                         aria-label="Tierfotos hinzufügen"

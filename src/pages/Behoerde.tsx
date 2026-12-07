@@ -23,7 +23,7 @@ import { fetchMyShelter, fetchShelters, fetchWardsByRegion } from "@/lib/shelter
 import type { CareLog } from "@/lib/dashboard-data";
 import type { Shelter, Ward } from "@/lib/types";
 import {
-  AlertTriangle, ChevronLeft, ChevronRight, Clock, FileText, MapPin, ShieldCheck,
+  AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, FileText, MapPin, ShieldCheck,
   Activity, Building2, Map as MapIcon, List as ListIcon,
   Truck,
 } from "lucide-react";
@@ -44,9 +44,9 @@ const urgencyColor: Record<string, string> = {
 
 const riskBadge: Record<string, string> = {
   critical: "bg-destructive/15 text-destructive border-destructive/30",
-  urgent: "bg-warning/10 text-warning border-warning/30",
+  urgent: "bg-warning/10 text-foreground border-warning/30",
   kritisch: "bg-destructive/15 text-destructive border-destructive/30",
-  hoch: "bg-warning/10 text-warning border-warning/30",
+  hoch: "bg-warning/10 text-foreground border-warning/30",
   mittel: "bg-info/10 text-info border-info/30",
   standard: "bg-success/10 text-success border-success/30",
 };
@@ -83,7 +83,7 @@ type TransportLog = {  id: string;
 
 const quarantineBadge: Record<string, string> = {
   unknown: "bg-muted text-muted-foreground border-border",
-  in_quarantine: "bg-warning/10 text-warning border-warning/30",
+  in_quarantine: "bg-warning/10 text-foreground border-warning/30",
   quarantine_safe: "bg-success/10 text-success border-success/30",
   suspected: "bg-destructive/10 text-destructive border-destructive/30",
 };
@@ -471,11 +471,14 @@ const Behoerde = () => {
 
                     <div className="mt-4 flex flex-wrap gap-px bg-border">
                       {(["Alle", "available", "under_review", "placed", "withdrawn"] as const).map((s) => (
-                        <button key={s} onClick={() => setFilter(s)}
-                          className={`bg-surface px-4 py-2 font-mono text-[10px] uppercase tracking-[0.22em] transition-colors ${
+                        <button key={s} aria-pressed={filter === s} onClick={() => setFilter(s)}
+                          className={`inline-flex items-center gap-1.5 bg-surface px-4 py-2 font-mono text-[10px] uppercase tracking-[0.22em] transition-colors ${
                             filter === s ? "bg-surface-elevated text-primary" : "text-muted-foreground hover:text-foreground"
                           }`}
-                        >{s === "Alle" ? "Alle" : statusLabel[s] ?? s}</button>
+                        >
+                          {s === "Alle" ? "Alle" : statusLabel[s] ?? s}
+                          {filter === s && <Check className="h-3 w-3" aria-hidden="true" />}
+                        </button>
                       ))}
                     </div>
 
@@ -497,21 +500,21 @@ const Behoerde = () => {
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <span className="font-mono text-[11px] text-primary">{w.case_code}</span>
                               {w.placement_type === "pflegestelle" && (
-                                <span className="border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.14em] text-warning">
+                                <span className="border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-foreground">
                                   Pflegestelle
                                 </span>
                               )}
                               {w.legal_custody && (
-                                <span className="border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.14em] text-warning">
+                                <span className="border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-foreground">
                                   Verwahrung
                                 </span>
                               )}
-                              <span className={`border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.14em] ${quarantineBadge[w.quarantine_status] ?? ""}`}>
+                              <span className={`border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] ${quarantineBadge[w.quarantine_status] ?? ""}`}>
                                 {quarantineLabel[w.quarantine_status] ?? ""}
                               </span>
                               <span className={`md:hidden font-mono text-[10px] uppercase ${urgencyColor[w.urgency] ?? ""}`}>● {urgencyLabel[w.urgency] ?? w.urgency}</span>
                               <span className="md:hidden font-mono text-[10px] text-muted-foreground">{w.cites_listing ?? "—"}</span>
-                              <span className={`md:hidden inline-block border px-2 py-0.5 font-mono text-[9px] uppercase ${riskBadge[w.urgency] ?? riskBadge.standard}`}>
+                              <span className={`md:hidden inline-block border px-2 py-0.5 font-mono text-[10px] uppercase ${riskBadge[w.urgency] ?? riskBadge.standard}`}>
                                 {urgencyLabel[w.urgency] ?? w.urgency}
                               </span>
                             </div>
@@ -720,7 +723,7 @@ const Behoerde = () => {
                               )}
                               <div className="flex flex-wrap items-end gap-2">
                                 <label className="min-w-28">
-                                  <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-muted-foreground">Radius</span>
+                                  <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Radius</span>
                                   <select aria-label="Suchradius" value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value) as 25 | 50 | 100)} className="mt-1 h-9 w-full border border-border bg-background px-2 text-sm">
                                     {[25, 50, 100].map((km) => <option key={km} value={km}>{km} km</option>)}
                                   </select>

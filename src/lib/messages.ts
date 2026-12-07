@@ -54,5 +54,4 @@ export async function markMessagesRead(client: Client, ids: string[]): Promise<v
     .update({ read_at: new Date().toISOString() })
     .in("id", ids);
   if (error) throw error;
-  window.dispatchEvent(new Event("workspace:board-refresh"));
 }

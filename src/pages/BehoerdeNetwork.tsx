@@ -64,7 +64,7 @@ const Detail = ({ icon, label, value }: { icon: React.ReactNode; label: string; 
     <div className="flex items-start gap-2">
       <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
       <div className="min-w-0">
-        <div className="font-mono text-[9px] uppercase tracking-[0.18em] text-muted-foreground">{label}</div>
+        <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{label}</div>
         <div className="mt-0.5 text-sm">{value}</div>
       </div>
     </div>

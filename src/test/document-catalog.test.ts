@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATALOG, DOC_GROUPS, recommendedTemplates, registerAnimal, templateById, templatesForScope } from "@/lib/documents/catalog";
+import { CATALOG, DOC_GROUPS, animalsForRegister, catalogIdForDocumentKey, parseDocumentKey, recommendedTemplates, registerAnimal, templateById, templatesForScope, withAnimalCodes } from "@/lib/documents/catalog";
 import { archivedPayload, documentVersions, latestDocuments, type ArchivedDocument } from "@/lib/documents/archive";
 
 describe("document catalog", () => {
@@ -30,8 +30,8 @@ describe("document catalog", () => {
   it("recommends protection and authority documents from known animal facts only", () => {
     const animal = registerAnimal({
       id: "a1", caseCode: "CASE-1", name: "Testtier", species: "Python regius",
-      listing: "A", intake: "confiscated", custody: true, status: "Verfügbar",
-      quarantine: "In Quarantäne", createdAt: "2026-01-02T00:00:00Z",
+      listing: "A", intake: "confiscated", custody: true, status: "available",
+      quarantine: "in_quarantine", createdAt: "2026-01-02T00:00:00Z",
     });
     expect(animal.intake).toBe("Beschlagnahmung / Sicherstellung");
     expect(animal.createdAt).toBe("2026-01-02T00:00:00Z");
@@ -50,6 +50,27 @@ describe("document catalog", () => {
     expect(animal.intake).toBe("Aufnahmegrund ungeklärt");
     expect(animal.quarantine).toBe("Quarantänestatus ungeklärt");
     expect(animal.custody).toBe("Verwahrung nicht als behördlich erfasst");
+    expect(animal).toMatchObject({ statusKind: "unknown", intakeKind: "unknown", quarantineKind: "unknown", custodyKind: "not_recorded" });
+    expect(recommendedTemplates(animal)).not.toContain("tier-quarantaene");
+  });
+
+  it.each(["seizure", "found", "intake", "adoption", "cites", "report"])("validates and bridges specialist key %s", (key) => {
+    const parsed = parseDocumentKey(key);
+    expect(parsed).toBe(key);
+    expect(templateById(catalogIdForDocumentKey(parsed)!)?.existing).toBe(key);
+  });
+
+  it.each([null, undefined, "", "unknown", "__proto__", "constructor", "CITES", "tier-stammblatt", {}, ["cites"]])("rejects invalid specialist key %j", (key) => {
+    expect(parseDocumentKey(key)).toBeNull();
+    expect(catalogIdForDocumentKey(parseDocumentKey(key))).toBeNull();
+  });
+
+  it("uses codes for register membership, independent of display text", () => {
+    const animals = ["available", "under_review", "placed", "withdrawn", "unknown"].map((status) => withAnimalCodes({ id: status, status }));
+    const renamed = animals.map((animal) => ({ ...animal, status: "Neuer Anzeigetext" }));
+    expect(animalsForRegister(renamed, "stock").map((animal) => animal.id)).toEqual(["available", "under_review", "unknown"]);
+    expect(animalsForRegister(renamed, "outcome").map((animal) => animal.id)).toEqual(["placed", "withdrawn"]);
+    expect(animalsForRegister(renamed, "ledger")).toEqual(renamed);
   });
 });
 
@@ -84,5 +105,29 @@ describe("archive revisions", () => {
       organization: { name: "Damalige Einrichtung" },
     });
     expect(archivedPayload({ ...row("b", "root-2", 1, "w2"), data: { animals: [] } }).animals).toEqual([]);
+  });
+
+  it.each(["Vermittelt", "Platziert"])("normalizes legacy %s snapshots without rewriting their display text", (status) => {
+    const legacy = { id: "w1", name: "Alter Stand", status, intake: "Fundtier", custody: "Behördliche Verwahrung dokumentiert", quarantine: "In Quarantäne" };
+    const stored = { ...row("a", "root-1", 1, "w1"), data: { animals: [legacy] } };
+    const normalized = archivedPayload(stored).animals![0];
+    expect(normalized).toMatchObject({ status, statusKind: "placed", intakeKind: "found", custodyKind: "authority", quarantineKind: "in_quarantine" });
+    expect(recommendedTemplates(normalized)).toEqual(expect.arrayContaining(["tier-abgabe", "beh-fundtier", "tier-quarantaene", "beh-unterbringung"]));
+    expect(legacy).not.toHaveProperty("statusKind");
+  });
+
+  it.each(["Quarantäne ungeklärt", "Quarantänestatus ungeklärt", "unbekannter Text"])("keeps legacy quarantine %s unknown", (quarantine) => {
+    const normalized = archivedPayload({ ...row("a", "root", 1, "w1"), data: { animals: [{ quarantine }] } }).animals![0];
+    expect(normalized.quarantineKind).toBe("unknown");
+    expect(recommendedTemplates(normalized)).not.toContain("tier-quarantaene");
+  });
+
+  it("prefers explicit codes over legacy labels and handles partial or invalid animal entries", () => {
+    const stored = { ...row("a", "root", 1, "w1"), data: { animals: [null, "invalid", [], { statusKind: "available", status: "Vermittelt", quarantineKind: "unknown", quarantine: "In Quarantäne" }, {}] } };
+    const normalized = archivedPayload(stored).animals!;
+    expect(normalized).toHaveLength(2);
+    expect(normalized[0]).toMatchObject({ statusKind: "available", status: "Vermittelt", quarantineKind: "unknown" });
+    expect(normalized[1]).toMatchObject({ statusKind: "unknown", intakeKind: "unknown", quarantineKind: "unknown", custodyKind: "unknown", origin: "" });
+    expect(recommendedTemplates(normalized[1])).toEqual(["tier-stammblatt"]);
   });
 });

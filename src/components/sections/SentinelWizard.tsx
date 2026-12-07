@@ -431,7 +431,7 @@ export const SentinelWizard = ({ variant = "embedded" }: { variant?: "embedded" 
                 <div className="mb-8">
                   <Stepper step={step} onJump={goTo} />
                   <div className="mt-3 h-px w-full bg-border">
-                    <div className="h-px bg-primary transition-all duration-500" style={{ width: `${progress}%` }} />
+                    <div className="h-px bg-primary transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${progress}%` }} />
                   </div>
                 </div>
               )}
@@ -456,7 +456,7 @@ export const SentinelWizard = ({ variant = "embedded" }: { variant?: "embedded" 
                   <span>{progress}%</span>
                 </div>
                 <div className="mt-2 h-px w-full bg-border">
-                  <div className="h-px bg-primary transition-all duration-500" style={{ width: `${progress}%` }} />
+                  <div className="h-px bg-primary transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${progress}%` }} />
                 </div>
               </div>
             </>

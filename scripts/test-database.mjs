@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
+import { seedLegacyIntegrityFixtures, testDatabaseIntegrity } from './test-database-integrity.mjs';
 
 // Real PostgreSQL policies, grants, triggers and transactions, with only the
 // external Supabase auth/storage schemas stubbed. Never connects to a server.
@@ -22,12 +23,16 @@ await db.exec(`
   create function storage.extension(text) returns text language sql immutable as $$ select reverse(split_part(reverse($1), '.', 1)) $$;
 `);
 const root = new URL('../external-supabase/migrations/', import.meta.url);
+let verifyLegacyIntegrity;
 for (const file of fs.readdirSync(root).filter(f => f.endsWith('.sql')).sort()) {
   const migration = fs.readFileSync(new URL(file, root), 'utf8');
+  if (file === '00046_care_log_validation.sql') verifyLegacyIntegrity = await seedLegacyIntegrityFixtures(db);
   await db.exec(migration);
   if (file === '00038_review_remediation.sql') await db.exec(migration);
   if (file === '00042_case_files.sql' || file === '00043_document_archive.sql') await db.exec(migration);
   if (file === '00045_messages.sql') await db.exec(migration);
+  if (file === '00046_care_log_validation.sql' || file === '00047_document_revision_integrity.sql') await db.exec(migration);
+  if (file === '00047_document_revision_integrity.sql') await verifyLegacyIntegrity();
 }
 console.log('Fresh migration replay and remediation replay passed');
 
@@ -60,7 +65,7 @@ await db.exec(fs.readFileSync(new URL('../external-supabase/smoke-test-live-docu
 const schemaSmoke = await db.exec(fs.readFileSync(new URL('../external-supabase/smoke-test.sql', import.meta.url), 'utf8'));
 const smokeFailures = schemaSmoke
   .flatMap(result => result.rows)
-  .filter(row => typeof row.result === 'string' && row.result !== 'ok');
+  .filter(row => Object.values(row).some(value => typeof value === 'string' && value.startsWith('FAIL')));
 assert.deepEqual(smokeFailures, []);
 console.log('Transactional live-document smoke SQL passed');
 
@@ -106,6 +111,7 @@ await actor('victim');
 await assert.rejects(() => db.query(`select public.archive_document('tier-stammblatt','Unzulässig','animal','draft',null,null,array['${govWard}']::uuid[])`), /nicht zugänglich|row-level security|policy/i);
 await assert.rejects(() => db.query(`select public.archive_document('tier-stammblatt','Unzulässig','planet','draft')`), /Unbekannter Dokumentbereich/);
 console.log('Document archive versions, owner isolation and reference validation passed');
+await testDatabaseIntegrity(db, { actor, ward, govWard, caseId });
 
 
 for (const [user, role] of [['shelter','einrichtung'],['gov','behoerde'],['admin','admin'],['approved_shelter','user']]) {

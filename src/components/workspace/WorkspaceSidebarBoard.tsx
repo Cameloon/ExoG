@@ -1,13 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ClipboardList, MessageSquare, ShieldCheck } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "@/hooks/auth-context";
-import { useExternalSupabase } from "@/integrations/external/supabase";
-import { fetchDuties } from "@/lib/duties";
-import { fetchUnreadMessageCount } from "@/lib/messages";
-import { fetchMyWardAssignmentRequests } from "@/lib/ward-assignment-requests";
+import { useNavigate } from "react-router-dom";
 import type { Duty } from "@/lib/dashboard-data";
+import { useWorkspace } from "./useWorkspaceData";
 import { WorkspaceLink as Link } from "./WorkspaceLink";
 
 const weekdays = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -20,40 +16,19 @@ const dayTone = (items: Duty[], now: Date) => {
 };
 
 export function WorkspaceSidebarBoard() {
-  const auth = useAuth();
-  const client = useExternalSupabase();
-  const location = useLocation();
+  // Same store as the desk: one duty list, fully paginated, no refresh event.
+  const data = useWorkspace();
+  const auth = data.auth;
   const navigate = useNavigate();
-  const [duties, setDuties] = useState<Duty[]>([]);
-  const [requests, setRequests] = useState(0);
-  const [unread, setUnread] = useState(0);
+  const duties = data.duties;
+  const requests = data.requests.length;
+  const unread = data.unread;
   const [preview, setPreview] = useState<CalendarPreview | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const calendarRef = useRef<HTMLDivElement | null>(null);
   const previewRef = useRef<HTMLElement | null>(null);
-  const userId = auth.user?.id;
   const canMessage = auth.isAdmin || auth.isBehoerde || auth.isSentinel;
-
-  useEffect(() => {
-    if (!userId || auth.role === "user") return;
-    let live = true;
-    const load = () => {
-      void Promise.allSettled([
-        fetchDuties(client, userId),
-        auth.isSentinel ? fetchMyWardAssignmentRequests(client, userId) : Promise.resolve([]),
-        canMessage ? fetchUnreadMessageCount(client, userId) : Promise.resolve(0),
-      ]).then(([nextDuties, nextRequests, nextUnread]) => {
-        if (!live) return;
-        if (nextDuties.status === "fulfilled") setDuties(nextDuties.value);
-        if (nextRequests.status === "fulfilled") setRequests(nextRequests.value.length);
-        if (nextUnread.status === "fulfilled") setUnread(nextUnread.value);
-      });
-    };
-    load();
-    window.addEventListener("workspace:board-refresh", load);
-    return () => { live = false; window.removeEventListener("workspace:board-refresh", load); };
-  }, [client, userId, auth.role, auth.isSentinel, canMessage, location.pathname]);
   useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current); if (openTimer.current) clearTimeout(openTimer.current); }, []);
   useLayoutEffect(() => {
     if (!preview || !previewRef.current) return;
@@ -111,9 +86,9 @@ export function WorkspaceSidebarBoard() {
   };
   const leaveDay = () => { stopOpen(); scheduleClose(); };
   const openDayTasks = (day: number) => {
+    stopOpen(); stopClose(); setPreview(null);
     const first = [...(dueDays.get(day) ?? [])].sort((a, b) => priorityRank(b) - priorityRank(a) || Date.parse(a.dueIso) - Date.parse(b.dueIso))[0];
     if (!first) return;
-    stopOpen(); stopClose(); setPreview(null);
     navigate(`/workspace?duty=${encodeURIComponent(first.id)}`);
   };
   const previewItems = preview ? [...(dueDays.get(preview.day) ?? [])].sort((a, b) => priorityRank(b) - priorityRank(a) || Date.parse(a.dueIso) - Date.parse(b.dueIso)) : [];
@@ -123,11 +98,12 @@ export function WorkspaceSidebarBoard() {
   return (
     <section className="workspace-board" aria-label="Meldungen und Termine">
       <h2 className="workspace-board-title">Meldungen</h2>
+      {data.refreshError && <p role="status" className="text-xs text-muted-foreground">Aktualisierung fehlgeschlagen. Die zuletzt geladenen Daten bleiben sichtbar. <button type="button" className="underline" onClick={data.reload}>Erneut versuchen</button></p>}
       <div className="workspace-board-list">
         {auth.isSentinel && <Link to="/workspace/authority" className="workspace-board-link"><ShieldCheck aria-hidden="true" /><span>Behördenanfragen</span><strong className={requests ? "is-alert" : ""}>{requests}</strong></Link>}
         {canMessage && <Link to="/workspace/messages" className="workspace-board-link"><MessageSquare aria-hidden="true" /><span>Nachrichten</span><strong className={unread ? "is-alert" : ""}>{unread}</strong></Link>}
-        <Link to="/workspace" className="workspace-board-link"><ClipboardList aria-hidden="true" /><span>Aufgaben offen</span><strong className={overdue.length ? "is-alert" : ""}>{open.length}</strong></Link>
-        <Link to="/workspace" className="workspace-board-link"><CalendarDays aria-hidden="true" /><span>Heute & demnächst</span><strong>{dueSoon.length}</strong></Link>
+        <div className="workspace-board-link"><ClipboardList aria-hidden="true" /><span>Aufgaben offen</span><strong className={overdue.length ? "is-alert" : ""}>{open.length}</strong></div>
+        <div className="workspace-board-link"><CalendarDays aria-hidden="true" /><span>Heute & demnächst</span><strong>{dueSoon.length}</strong></div>
       </div>
       <div className="workspace-mini" ref={calendarRef} aria-label={`Kalender ${monthLabel}`}>
         <div className="workspace-mini-head"><span>{monthLabel}</span>{overdue.length > 0 && <span className="is-alert">{overdue.length} überfällig</span>}</div>

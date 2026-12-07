@@ -12,14 +12,14 @@ import { AppFeedback } from "@/components/AppFeedback";
 import { LoadingSnake } from "@/components/ui/loading-snake";
 import { toast } from "@/hooks/use-toast";
 import { WorkspaceLink as Link } from "./WorkspaceLink";
-import { useWorkspaceData } from "./useWorkspaceData";
+import { useWorkspace, type WorkspaceData } from "./useWorkspaceData";
 import { useWorkspaceDraft } from "./useWorkspaceDraft";
 import "./desk.css";
 
 const interestLabels: Record<string, string> = { open: "Offen", shortlisted: "In Auswahl", matched: "Bestätigt", declined: "Abgelehnt", withdrawn: "Zurückgezogen" };
 
 export default function WorkspacePlacements() {
-  const data = useWorkspaceData();
+  const data = useWorkspace();
   if (data.auth.role === "user") return <div className="desk"><header className="desk-heading"><div><h1>Vermittlung & Adoption</h1><p>Tiere aus Einrichtungen ansehen und eine Übernahme anfragen. Dafür ist ein freigegebener Zugang als Pflegestelle oder Einrichtung nötig.</p></div></header><section className="desk-section"><div className="desk-empty"><h2>Freigegebener Zugang erforderlich</h2><p>Zum Schutz der Tiere und der beteiligten Personen werden Übernahmen nur an geprüfte Zugänge vermittelt. Stelle einen Antrag, um Tiere ansehen und anfragen zu können.</p><div className="flex flex-wrap justify-center gap-3"><Button asChild><Link to="/workspace/sentinel/apply">Als Pflegestelle bewerben</Link></Button><Button asChild variant="outline"><Link to="/workspace/shelters">Einrichtung anmelden</Link></Button></div></div></section></div>;
   if (data.loading) return <div className="desk py-12"><LoadingSnake label="Vermittlung laden" /></div>;
   if (data.error) return <AppFeedback title="Vermittlung nicht verfügbar" message="Die Daten konnten nicht geladen werden. Bitte erneut versuchen." onRetry={data.reload} />;
@@ -31,7 +31,7 @@ export default function WorkspacePlacements() {
   </div>;
 }
 
-export function AvailableAnimals({ data }: { data: ReturnType<typeof useWorkspaceData> }) {
+export function AvailableAnimals({ data }: { data: WorkspaceData }) {
   const client = useExternalSupabase();
   const [search, setSearch] = useState("");
   const [region, setRegion] = useState("");
@@ -80,7 +80,7 @@ export function AvailableAnimals({ data }: { data: ReturnType<typeof useWorkspac
   </section>;
 }
 
-export function IncomingInterests({ data }: { data: ReturnType<typeof useWorkspaceData> }) {
+export function IncomingInterests({ data }: { data: WorkspaceData }) {
   const client = useExternalSupabase();
   const [names, setNames] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -105,7 +105,7 @@ export function IncomingInterests({ data }: { data: ReturnType<typeof useWorkspa
   </section>;
 }
 
-export function ExternalCare({ data }: { data: ReturnType<typeof useWorkspaceData> }) {
+export function ExternalCare({ data }: { data: WorkspaceData }) {
   const external = data.animals.filter(a => !a.owned && a.shelter_id === data.shelter?.id);
   return <section className="desk-section"><div className="desk-section-title"><h2>Tiere in externer Pflege</h2><span className="desk-muted">{external.length} bei Pflegestellen</span></div>
     {!external.length ? <p className="desk-muted">Alle Tiere deiner Einrichtung sind im eigenen Bestand. Übertragene Tiere erscheinen hier mit ihrer aktuellen Pflegestelle.</p> : external.map(a => <Link className="desk-row" key={a.id} to={`/workspace/wards/${a.id}`}><ShieldCheck className="h-5 w-5" /><div><h3>{a.common_name}</h3><p>{a.case_code} · {a.status === "placed" ? "Platziert" : "In Prüfung"} · Pflege durch eine freigegebene Pflegestelle</p></div><ArrowRight className="h-4 w-4" /></Link>)}
