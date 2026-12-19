@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { addCareLog, fetchCareLogPage, fetchAllCareLogs } from "@/lib/care-logs";
+import { addCareLog, fetchCareLogPage, fetchAllCareLogs, fetchFeedingStats30d } from "@/lib/care-logs";
 
-function fixture() {
-  const rows = Array.from({ length: 105 }, (_, i) => ({
-    id: `00000000-0000-0000-0000-${String(200-i).padStart(12,"0")}`,
+function fixture(count = 105) {
+  const rows = Array.from({ length: count }, (_, i) => ({
+    id: `00000000-0000-0000-0000-${String(1000-i).padStart(12,"0")}`,
     ward_id: "ward", author_name: "Sentinel", type: "Beobachtung", note: "Note",
     rationale: "Reason", metrics: {}, hash: `hash-${i}`, created_at: "2026-01-01T12:00:00+00:00",
   }));
@@ -57,6 +57,16 @@ describe("care history pagination", () => {
     expect(second.logs).toHaveLength(50);
     expect(new Set([...first.logs,...second.logs].map(log=>log.signature)).size).toBe(100);
     expect(requests[1].searchParams.get("order")).toBe("created_at.desc,id.desc");
+  });
+  it("counts every feeding across tied timestamps and cancels abandoned requests", async () => {
+    const { client, requests } = fixture(405);
+    expect(await fetchFeedingStats30d(client, "ward")).toEqual({ accepted: 0, partial: 0, refused: 0, withoutResult: 405 });
+    expect(requests).toHaveLength(3);
+    expect(requests[1].searchParams.get("order")).toBe("created_at.desc,id.desc");
+    expect(requests[1].searchParams.get("or")).toContain("id.lt.");
+    const controller = new AbortController(); controller.abort();
+    await expect(fetchFeedingStats30d(client, "ward", controller.signal)).rejects.toBeDefined();
+    expect(requests).toHaveLength(3);
   });
   it("exports the complete history and supports cancellation", async () => {
     const {client, rows} = fixture();

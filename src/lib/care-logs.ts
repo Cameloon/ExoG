@@ -157,6 +157,35 @@ export async function fetchAllCareLogs(client: Client, wardId: string, pageSize 
   return out;
 }
 
+export type FeedingStats = { accepted: number; partial: number; refused: number; withoutResult: number };
+
+export async function fetchFeedingStats30d(client: Client, wardId: string, signal?: AbortSignal): Promise<FeedingStats> {
+  const since = new Date();
+  since.setDate(since.getDate() - 30);
+  const stats: FeedingStats = { accepted: 0, partial: 0, refused: 0, withoutResult: 0 };
+  let cursor: CareLogCursor | null = null;
+  for (;;) {
+    signal?.throwIfAborted();
+    let query = client.from("care_logs").select("id, created_at, metrics").eq("ward_id", wardId)
+      .eq("type", "Fütterung").gte("created_at", since.toISOString())
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(200);
+    if (cursor) query = query.or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`);
+    if (signal) query = query.abortSignal(signal);
+    const { data, error } = await query;
+    if (error) throw error;
+    for (const row of data ?? []) {
+      const outcome = row.metrics && typeof row.metrics === "object" && !Array.isArray(row.metrics) ? row.metrics.feedOutcome : null;
+      if (outcome === "angenommen") stats.accepted++;
+      else if (outcome === "teilweise") stats.partial++;
+      else if (outcome === "verweigert") stats.refused++;
+      else stats.withoutResult++;
+    }
+    if (!data || data.length < 200) return stats;
+    const last = data[data.length - 1];
+    cursor = { createdAt: last.created_at, id: last.id };
+  }
+}
+
 export type NewCareLog = {
   wardId: string;
   authorName: string;

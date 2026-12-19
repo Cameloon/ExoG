@@ -45,6 +45,9 @@ describe("care-entry module", () => {
     fireEvent.click(screen.getByRole("button", { name: "Fütterung" }));
     fill("Futterart", "  Heuschrecken  ");
     fill("Menge (g)", "0");
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: () => {} });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Ergebnis *" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "Angenommen" }));
     fill("Beobachtung / Notiz", "  Futter angeboten  ");
     fill("Details & Begründung", "  Futter Heuschrecken angenommen, letzte Fütterung vor drei Tagen.  ");
     const form = screen.getByRole("button", { name: "Pflegeeintrag speichern" }).closest("form")!;
@@ -53,7 +56,7 @@ describe("care-entry module", () => {
     expect(addCareLog).toHaveBeenCalledWith(client, {
       wardId: animal.id, authorName: "Pflegestelle", type: "Fütterung", note: "Futter angeboten",
       rationale: "Futter Heuschrecken angenommen, letzte Fütterung vor drei Tagen.",
-      metrics: { tempC: undefined, humidity: undefined, feedItem: "Heuschrecken", feedAmountG: 0, behavior: undefined },
+      metrics: { tempC: undefined, humidity: undefined, feedItem: "Heuschrecken", feedAmountG: 0, behavior: undefined, feedOutcome: "angenommen", weightG: undefined, shedStatus: undefined, enclosureId: undefined, enclosureLabel: undefined },
     });
     expect(onSaved).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Wird gespeichert …" })).toBeDisabled();

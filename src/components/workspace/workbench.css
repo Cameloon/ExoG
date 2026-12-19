@@ -162,3 +162,15 @@
 .wb-evidence-body{display:grid;justify-items:start;gap:8px;padding:18px 20px;font-size:13px}
 .wb-evidence-body h3{font-size:15px;font-weight:600}
 .wb-evidence-body p{line-height:1.55}
+.desk-enclosure-qr{margin-top:12px;padding-top:10px;border-top:1px solid var(--desk-line);font-size:11px}
+.desk-enclosure-qr summary{cursor:pointer;color:hsl(var(--foreground));text-decoration:underline;text-underline-offset:3px}
+.desk-enclosure-qr>div{display:grid;justify-items:start;gap:7px;margin-top:12px}
+.desk-enclosure-qr img{background:#fff;padding:6px;max-width:100%;height:auto}
+.desk-enclosure-qr p{color:hsl(var(--muted-foreground));line-height:1.5}
+.desk-enclosure-qr a{color:hsl(var(--foreground));text-decoration:underline;text-underline-offset:3px}
+.desk-enclosure-history{margin-top:14px;padding-top:10px;border-top:1px solid var(--desk-line);font-size:11px}
+.desk-enclosure-history summary{cursor:pointer;color:hsl(var(--foreground));text-decoration:underline;text-underline-offset:3px}
+.desk-enclosure-history>p{margin-top:10px;color:hsl(var(--muted-foreground))}
+.desk-enclosure-history li{padding:10px 0;border-bottom:1px solid var(--desk-line)}
+.desk-enclosure-history li strong{font-weight:600}.desk-enclosure-history li time{float:right;color:hsl(var(--muted-foreground))}
+.desk-enclosure-history li p{margin-top:5px;line-height:1.45}.desk-enclosure-history li small{color:hsl(var(--muted-foreground))}

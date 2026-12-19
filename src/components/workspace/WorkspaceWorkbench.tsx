@@ -69,13 +69,15 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
   const [notice, setNotice] = useState("");
   const [contactView, setContactView] = useState<"shelters" | "sentinels">("shelters");
   const [slowLoading, setSlowLoading] = useState(false);
-  const explicit = selectedId || requestedCode;
-  const selected = explicit
+  const scannedEnclosure = params.get("enclosure");
+  const scannedAnimal = scannedEnclosure ? data.animals.find(animal => data.profile?.enclosures.some(slot => slot.id === scannedEnclosure && slot.occupiedBy === animal.case_code)) : undefined;
+  const explicit = selectedId || requestedCode || scannedEnclosure;
+  const selected = scannedEnclosure ? scannedAnimal : (explicit
     ? data.animals.find((animal) => {
         if (selectedId) return animal.id === selectedId;
         return animal.case_code === requestedCode;
       })
-    : (data.animals.find((animal) => animal.status !== "withdrawn") ?? data.animals[0]);
+    : (data.animals.find((animal) => animal.status !== "withdrawn") ?? data.animals[0]));
   const own = data.animals.filter((a) => a.owned);
   const unassigned = own.filter(
     (a) => !data.profile?.enclosures.some((e) => e.occupiedBy === a.case_code),
@@ -324,10 +326,12 @@ export default function WorkspaceWorkbench({ area = "today" }: { area?: Workbenc
                   <section className="wb-no-animal">
                     <PawPrint className="h-7 w-7" />
                     <h2>
-                      {explicit ? "Tierakte nicht verfügbar" : "Dein Arbeitsplatz ist bereit"}
+                      {scannedEnclosure ? "Keine Tierakte für diese Anlage" : explicit ? "Tierakte nicht verfügbar" : "Dein Arbeitsplatz ist bereit"}
                     </h2>
                     <p>
-                      {explicit
+                      {scannedEnclosure
+                        ? `Für Anlage ${scannedEnclosure} ist derzeit kein Tier in deinem Zugriff zugeordnet. Prüfe die Belegung unter Plätze & Stationen.`
+                        : explicit
                         ? "Dieses Tier ist nicht in deinem aktuellen Zugriff. Wähle ein anderes Tier aus der Liste."
                         : canCreateAnimal(data.auth)
                           ? "Nimm ein Tier auf, um seine Akte und Versorgung zu verwalten."

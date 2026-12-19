@@ -12,6 +12,7 @@ export function parseWorkspaceSelection(pathname: string, search: string | URLSe
 export function serializeWorkspaceSelection(search: string | URLSearchParams, selection: { animalId?: string | null; caseCode?: string | null; template?: DocumentKey | null }) {
   const params = new URLSearchParams(search);
   if ("animalId" in selection || "caseCode" in selection) {
+    params.delete("enclosure");
     params.delete("animal");
     params.delete("ward");
     params.delete("case");

@@ -42,9 +42,10 @@ import {
   wardToCase,
   type WardRow,
 } from "@/lib/care-logs";
-import { assignWardToEnclosure, capacityFromEnclosures, reflectWardAssignments, saveEnclosures } from "@/lib/enclosures";
+import { updateHousing } from "@/lib/housing";
+import { capacityFromEnclosures, reflectWardAssignments } from "@/lib/enclosures";
 import { fetchMyWardAssignmentRequests, respondToWardAssignmentRequest, type IncomingWardAssignmentRequest } from "@/lib/ward-assignment-requests";
-import { sniffImage, uploadId } from "@/lib/uploads";
+import { saveWardWithPhotos } from "@/lib/ward-photos";
 import { addDuty as persistDuty, fetchActivity7d, fetchDuties, formatDue, setDutyDone } from "@/lib/duties";
 import { DocumentsHub } from "./DocumentsHub";
 import { SentinelOverview } from "./SentinelOverview";
@@ -135,14 +136,9 @@ export const SentinelView = ({ live = false, initialTab = "overview" }: { live?:
 
   const handleSaveEnclosures = async (next: EnclosureSlot[]): Promise<boolean> => {
     if (!live || !user) return false;
-    const assignedCases = new Set(liveSentinel.enclosures.map((enclosure) => enclosure.occupiedBy).filter(Boolean));
-    if (wards.some((ward) => assignedCases.has(ward.case_code) && !next.some((enclosure) => enclosure.occupiedBy === ward.case_code))) {
-      toast({ title: "Anlage noch belegt", description: "Ordne das Tier zuerst einer anderen Anlage zu.", variant: "destructive" });
-      return false;
-    }
     try {
-      await saveEnclosures(supabase, user.id, next);
-      setLiveSentinel((s) => ({ ...s, enclosures: reflectWardAssignments(next, wards) }));
+      const saved = await updateHousing(supabase, user.id, liveSentinel.enclosures, wards, { kind: "configure", enclosures: next });
+      setLiveSentinel((s) => ({ ...s, enclosures: saved }));
       return true;
     } catch (e) {
       toast({ title: "Anlagen nicht gespeichert", description: (e as Error).message, variant: "destructive" });
@@ -153,20 +149,10 @@ export const SentinelView = ({ live = false, initialTab = "overview" }: { live?:
   const handleAssignWard = async (wardId: string, enclosureId: string): Promise<boolean> => {
     if (!live || !user) return false;
     const ward = wards.find((item) => item.id === wardId);
-    const enclosure = liveSentinel.enclosures.find((item) => item.id === enclosureId);
-    if (!ward || !enclosure) return false;
-    if (["reinigung", "wartung"].includes(enclosure.status)) {
-      toast({ title: "Anlage nicht verfügbar", description: "Wähle eine freie, gereinigte Anlage.", variant: "destructive" });
-      return false;
-    }
-    if (enclosure.occupiedBy && enclosure.occupiedBy !== ward.case_code) {
-      toast({ title: "Anlage bereits belegt", description: "Jede Anlage kann nur einem Tier zugeordnet werden.", variant: "destructive" });
-      return false;
-    }
-    const nextEnclosures = assignWardToEnclosure(liveSentinel.enclosures, ward.case_code, enclosureId);
+    if (!ward) return false;
     try {
-      await saveEnclosures(supabase, user.id, nextEnclosures);
-      setLiveSentinel((s) => ({ ...s, enclosures: reflectWardAssignments(nextEnclosures, wards) }));
+      const next = await updateHousing(supabase, user.id, liveSentinel.enclosures, wards, { kind: "assign", caseCode: ward.case_code, enclosureId });
+      setLiveSentinel((s) => ({ ...s, enclosures: next }));
       return true;
     } catch (e) {
       toast({ title: "Tierzuordnung nicht gespeichert", description: (e as Error).message, variant: "destructive" });
@@ -428,27 +414,12 @@ export const SentinelView = ({ live = false, initialTab = "overview" }: { live?:
   const addWardPhotos = async (ward: WardRow, files: File[]) => {
     if (!live || !user || files.length === 0 || photoBusy) return;
     setPhotoBusy(true);
-    const uploaded: string[] = [];
     try {
-      for (const file of files) {
-        const img = await sniffImage(file);
-        if (!img) throw new Error(`${file.name}: nur JPG/PNG/WebP/GIF/AVIF bis 10 MB.`);
-        const path = `${user.id}/${uploadId()}.${img.ext}`;
-        const { error } = await supabase.storage
-          .from("ward-images")
-          .upload(path, file, { contentType: img.mime, upsert: false });
-        if (error) throw error;
-        uploaded.push(path);
-      }
-      const next = [...(ward.images ?? []), ...uploaded];
-      const { error } = await supabase.from("ward_listings").update({ images: next }).eq("id", ward.id).select("id").single();
-      if (error) throw error;
-      setWards((prev) => prev.map((w) => (w.id === ward.id ? { ...w, images: next } : w)));
+      const saved = await saveWardWithPhotos(supabase, { ownerId: user.id, files, keptImages: ward.images ?? [],
+        write: { kind: "update", id: ward.id, values: {} } });
+      setWards((prev) => prev.map((w) => w.id === ward.id ? { ...w, images: saved.images } : w));
       toast({ title: "Fotos gespeichert", description: "Nur für vetted Stewards sichtbar." });
     } catch (e) {
-      if (uploaded.length > 0) {
-        await supabase.storage.from("ward-images").remove(uploaded).catch(() => {});
-      }
       toast({
         title: "Foto-Upload fehlgeschlagen",
         description: e instanceof Error ? e.message : "Unbekannter Fehler",
@@ -460,17 +431,15 @@ export const SentinelView = ({ live = false, initialTab = "overview" }: { live?:
   };
 
   const removeWardPhoto = async (ward: WardRow, path: string) => {
-    if (photoBusy || !window.confirm("Dieses Tierfoto entfernen?")) return;
-    const next = (ward.images ?? []).filter((p) => p !== path);
+    if (!user || photoBusy || !window.confirm("Dieses Tierfoto entfernen?")) return;
     setPhotoBusy(true);
-    const { error } = await supabase.from("ward_listings").update({ images: next }).eq("id", ward.id).select("id").single();
-    setPhotoBusy(false);
-    if (error) {
-      toast({ title: "Foto nicht entfernt", description: error.message, variant: "destructive" });
-      return;
-    }
-    setWards((prev) => prev.map((w) => (w.id === ward.id ? { ...w, images: next } : w)));
-    await supabase.storage.from("ward-images").remove([path]).catch(() => {});
+    try {
+      const saved = await saveWardWithPhotos(supabase, { ownerId: user.id, files: [], originalImages: ward.images,
+        keptImages: (ward.images ?? []).filter(p => p !== path), write: { kind: "update", id: ward.id, values: {} } });
+      setWards(prev => prev.map(w => w.id === ward.id ? { ...w, images: saved.images } : w));
+    } catch (error) {
+      toast({ title: "Foto nicht entfernt", description: error instanceof Error ? error.message : "Unbekannter Fehler", variant: "destructive" });
+    } finally { setPhotoBusy(false); }
   };
 
   const [exporting, setExporting] = useState(false);

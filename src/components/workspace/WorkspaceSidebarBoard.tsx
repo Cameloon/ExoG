@@ -40,6 +40,7 @@ export function WorkspaceSidebarBoard() {
   const [entryTime, setEntryTime] = useState("09:00");
   const [entryCategory, setEntryCategory] = useState<Duty["category"]>("Klima");
   const [entryPriority, setEntryPriority] = useState<DutyPriority>("normal");
+  const [entryRecurrence, setEntryRecurrence] = useState("");
   const [entryReference, setEntryReference] = useState("");
   const [entryBusy, setEntryBusy] = useState(false);
   const [entryError, setEntryError] = useState("");
@@ -149,6 +150,7 @@ export function WorkspaceSidebarBoard() {
     setEntryTime("09:00");
     setEntryCategory("Klima");
     setEntryPriority("normal");
+    setEntryRecurrence("");
     setEntryReference("");
     setEntryError("");
   };
@@ -169,6 +171,7 @@ export function WorkspaceSidebarBoard() {
         referenceLabel: selected?.label ?? null,
         category: entryType === "Termin" ? "Termin" : entryCategory,
         priority: entryPriority,
+        recurrenceDays: entryType === "Aufgabe" && entryRecurrence ? Number(entryRecurrence) : null,
         dueIso: due.toISOString(),
       });
       setCreateDay(null);
@@ -246,6 +249,7 @@ export function WorkspaceSidebarBoard() {
               <label className="grid gap-1 text-sm">Uhrzeit<Input required type="time" value={entryTime} onChange={event => setEntryTime(event.target.value)} /></label>
               {entryType === "Aufgabe" && <label className="grid gap-1 text-sm">Kategorie<WorkspaceSelect value={entryCategory} onChange={value => setEntryCategory(value as Duty["category"])}>{taskCategories.map(category => <option key={category} value={category}>{category}</option>)}</WorkspaceSelect></label>}
               <label className="grid gap-1 text-sm">Priorität<WorkspaceSelect value={entryPriority} onChange={value => setEntryPriority(value as DutyPriority)}><option value="normal">Normal</option><option value="hoch">Hoch</option><option value="kritisch">Kritisch</option></WorkspaceSelect></label>
+              {entryType === "Aufgabe" && <label className="grid gap-1 text-sm">Wiederholung<WorkspaceSelect value={entryRecurrence} onChange={setEntryRecurrence}><option value="">Einmalig</option><option value="1">Täglich</option><option value="7">Wöchentlich</option><option value="14">Alle 14 Tage</option><option value="30">Alle 30 Tage</option></WorkspaceSelect></label>}
             </div>
             {entryError && <p role="alert" className="text-sm text-destructive">{entryError}</p>}
             <DialogFooter className="gap-2">

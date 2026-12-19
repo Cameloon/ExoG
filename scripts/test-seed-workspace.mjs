@@ -27,11 +27,30 @@ await assert.rejects(db.exec(seed), /Set v_owner/);
 await db.exec("rollback");
 await db.exec("insert into public.profiles(id,region) values ('user_seed', 'Berlin')");
 const ready = seed.replace("'REPLACE_WITH_CLERK_USER_ID'", "'user_seed'");
-try { await db.exec(ready); await db.exec(ready); } catch (error) { console.error(error.message); process.exitCode = 1; await db.close(); process.exit(); }
-const counts = (await db.query("select (select count(*) from public.ward_listings where case_code like 'EX-SEED-%') as wards, (select count(*) from public.care_logs) as logs, (select count(*) from public.document_archive) as documents, (select count(*) from public.duties) as duties")).rows[0];
-assert.deepEqual(counts, { wards: 2, logs: 1, documents: 1, duties: 1 });
+const seedOnce = async () => {
+  try { await db.exec(ready); } catch (error) { console.error(error.message); process.exitCode = 1; await db.close(); process.exit(); }
+};
+const snapshot = async () => (await db.query(`select
+  (select count(*)::int from public.ward_listings where case_code like 'EX-SEED-%') as wards,
+  (select count(*)::int from public.care_logs) as logs,
+  (select count(*)::int from public.document_archive) as documents,
+  (select count(*)::int from public.duties) as duties`)).rows[0];
+
+await seedOnce();
+const first = await snapshot();
+assert.equal(first.wards, 2);
+assert.equal(first.logs, 1);
+assert.equal(first.duties, 1);
+// 00052 generates Ward-flow drafts on Ward insert, so the seed's own
+// document is merged in rather than adding a fixed extra row.
+assert.ok(first.documents >= 1, `expected generated documents, got ${first.documents}`);
+
+// Already-seeded database: a second run must not duplicate anything.
+await seedOnce();
+assert.deepEqual(await snapshot(), first, "re-running the seed must not duplicate data");
+
 const enclosure = (await db.query("select enclosures from public.profiles where id='user_seed'")).rows[0].enclosures;
 assert.equal(enclosure.length, 1);
 assert.equal(enclosure[0].sizeCm, '120 × 60 × 60');
-console.log('Workspace seed: schema-compatible and repeatable');
+console.log('Workspace seed: schema-compatible, idempotent with an already-seeded database');
 await db.close();

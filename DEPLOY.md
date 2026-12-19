@@ -1,10 +1,10 @@
-# Deploy — daew.pro VPS + external Supabase/Clerk
+# Deploy — xoguard.de VPS + external Supabase/Clerk
 
 Companion to `SETUP.md`. This file is the **server side** plus the corrections
 to `SETUP.md` found in the 2026-09 audit. VPS conventions (ports, units,
 backups, verify-through-nginx) follow the ops guide for the Hetzner box.
 
-Assumed hostname below: **`exog.daew.pro`**. If you pick another, change it in
+Assumed hostname below: **`xoguard.de`**. If you pick another, change it in
 exactly three places: `deploy/nginx.conf` (`server_name`, cert paths), the
 Clerk allowed-origins/domain list, and the edge function secret `APP_ORIGIN`.
 
@@ -27,8 +27,9 @@ Postgres patching, GoTrue and storage at once.
 
 ## 0. Before you start
 
-- [ ] DNS: `A exog.daew.pro → 167.233.163.136` (Hetzner DNS or wherever
-      `daew.pro` is managed). Verify: `dig +short exog.daew.pro`.
+- [ ] DNS/CDN: `xoguard.de` in Cloudflare, `A @ → 167.233.163.136`
+      **proxied** (orange), SSL/TLS mode **Full (strict)**. Verify:
+      `dig +short xoguard.de` returns Cloudflare IPs, not the origin.
 - [ ] Build machine: Node 20+ and this repo.
 
 ## 1. Supabase
@@ -116,7 +117,7 @@ Postgres patching, GoTrue and storage at once.
       development instance (`pk_test_…`, `ideal-tetra-26.clerk.accounts.dev`)
       → "development mode" banner, dev limits.
 - [ ] Clerk will give you CNAME records for a domain you own (typically
-      `clerk.daew.pro` / `accounts.daew.pro`) — add them at your DNS provider,
+      `clerk.xoguard.de` / `accounts.xoguard.de`) — add them at your DNS provider,
       wait for the check, then note the frontend API host for the CSP.
 - [ ] JWT template named exactly **`supabase`**, signing key = Supabase JWT
       secret, with claims (see `00010_has_role_jwt.sql`):
@@ -150,8 +151,8 @@ For the security/performance release and the confirmation retry schedule, also f
 
       | Secret | Value |
       |---|---|
-      | `APP_ORIGIN` | `https://exog.daew.pro` — **exact origin, no trailing slash**, else browser CORS failures |
-      | `CLERK_DOMAIN` | Clerk frontend API host, e.g. `clerk.daew.pro` |
+      | `APP_ORIGIN` | `https://xoguard.de` — **exact origin, no trailing slash**, else browser CORS failures |
+      | `CLERK_DOMAIN` | Clerk frontend API host, e.g. `clerk.xoguard.de` |
       | `CLERK_SECRET_KEY` | Clerk `sk_…` |
       | `SUPABASE_URL` | project URL |
       | `SUPABASE_SERVICE_ROLE_KEY` | service-role / secret key |
@@ -210,11 +211,11 @@ $SSH 'ls /var/www/exog/assets/ | head -1'                   # deployed — must 
 ```bash
 $SSH 'cp -a /etc/nginx/sites-available/portfolio /etc/nginx/sites-available/portfolio.bak-$(date +%Y%m%d)'   # untouched, just in case
 
-scp -i ~/.ssh/id_hetzner deploy/nginx.conf root@167.233.163.136:/etc/nginx/sites-available/exog
-$SSH 'ln -sf /etc/nginx/sites-available/exog /etc/nginx/sites-enabled/exog'
+scp -i ~/.ssh/id_hetzner deploy/nginx.conf root@167.233.163.136:/etc/nginx/sites-available/xoguard
+$SSH 'ln -sf /etc/nginx/sites-available/xoguard /etc/nginx/sites-enabled/xoguard'
 
-# TLS for the new subdomain (Certbot rewrites the vhost and adds its managed lines)
-$SSH 'certbot --nginx -d exog.daew.pro --redirect'
+# TLS for the new domain (Certbot rewrites the vhost and adds its managed lines)
+$SSH 'certbot --nginx -d xoguard.de --redirect'
 
 $SSH 'nginx -t && systemctl reload nginx'      # never restart
 ```
@@ -226,7 +227,7 @@ one zone from `/etc/nginx/conf.d/ratelimit.conf` is enough.
 ## 7. Verify
 
 ```bash
-D=https://exog.daew.pro
+D=https://xoguard.de
 curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' "$D/"            # 200
 curl -s -o /dev/null -w '%{http_code}\n' "$D/dashboard"                  # 200, SPA fallback
 curl -sD - -o /dev/null "$D/" | grep -iE 'content-security-policy|strict-transport|x-frame|frozen'

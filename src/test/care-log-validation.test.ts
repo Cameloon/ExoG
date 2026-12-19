@@ -8,13 +8,15 @@ const rationales: Record<CareLog["type"], string> = {
   Medizin: "Tierarzt verordnet 2 mg Wirkstoff gegen Infektion.",
   Klima: "Temperatur am Thermostat korrigiert und stabil.",
   Reinigung: "Wasser komplett gewechselt und Becken gereinigt.",
+  Häutung: "Häutung vollständig ohne verbliebene Hautreste.",
+  Gewicht: "Gewicht mit Waage als Verlaufsmessung dokumentiert.",
 };
-const blank: CareMetricFields = { tempC: "", humidity: "", feedItem: "", feedAmountG: "", behavior: "" };
+const blank: CareMetricFields = { tempC: "", humidity: "", feedItem: "", feedAmountG: "", behavior: "", weightG: "", shedStatus: "" };
 
 describe("care rationale validation shared by entry and export", () => {
   it.each(Object.keys(rationales) as CareLog["type"][])("accepts all required aspects for %s, case-insensitively", type => {
     const text = rationales[type];
-    const result = validateRationale(type, `  ${text.toUpperCase()}  `, { tempC: 28, feedItem: "Heuschrecken" });
+    const result = validateRationale(type, `  ${text.toUpperCase()}  `, { tempC: 28, feedItem: "Heuschrecken", weightG: 425, shedStatus: "vollständig" });
     expect(result).toMatchObject({ ok: true, reason: "", missing: [], length: text.length });
     expect(result.covered.length).toBeGreaterThan(0);
   });

@@ -4,12 +4,13 @@ import { useAuth } from "@/hooks/auth-context";
 import { useExternalSupabase } from "@/integrations/external/supabase";
 import { fetchMyWards, fetchLiveSentinelProfile, type WardRow } from "@/lib/care-logs";
 import { addDuty, fetchDuties, setDutyDone, type NewDuty } from "@/lib/duties";
-import { assignWardToEnclosure, reflectWardAssignments, saveEnclosures } from "@/lib/enclosures";
+import { reflectWardAssignments } from "@/lib/enclosures";
+import { updateHousing, type HousingChange } from "@/lib/housing";
 import { fetchMyWardAssignmentRequests, respondToWardAssignmentRequest, type IncomingWardAssignmentRequest } from "@/lib/ward-assignment-requests";
 import { fetchMyShelter, fetchShelterWards, fetchWardsByRegion, fetchWardInterests, fetchMyWardInterests, setInterestStatus, type MyWardInterest } from "@/lib/shelters";
 import { fetchUnreadMessageCount, markMessagesRead } from "@/lib/messages";
-import { sniffImage, uploadId } from "@/lib/uploads";
-import type { Duty, EnclosureSlot, SentinelProfile } from "@/lib/dashboard-data";
+import { saveWardWithPhotos } from "@/lib/ward-photos";
+import type { Duty, SentinelProfile } from "@/lib/dashboard-data";
 import type { Shelter, WardInterest } from "@/lib/types";
 import { canCreateAnimal, canManageAnimal, canAssignAnimal } from "@/lib/workspace-permissions";
 import type { Database } from "@/integrations/supabase/types";
@@ -116,16 +117,15 @@ export function useWorkspaceData(route = "") {
     return duty;
   };
   const toggleTask = async (id: string, done: boolean) => {
+    const recurring = done && state.duties.find(item => item.id === id)?.recurrenceDays;
     await setDutyDone(client, id, done);
     commit(s => ({ ...s, duties: s.duties.map(d => d.id === id ? { ...d, done } : d) }));
+    if (recurring) reload();
   };
-  const persistEnclosures = async (next: EnclosureSlot[]) => {
+  const changeHousing = async (change: HousingChange) => {
     if (!userId) throw new Error("Für die Unterbringung wird ein angemeldetes Konto benötigt.");
-    await saveEnclosures(client, userId, next);
+    const next = await updateHousing(client, userId, state.profile?.enclosures ?? [], state.animals.filter(a => a.owned), change);
     commit(s => ({ ...s, profile: s.profile ? { ...s.profile, enclosures: next } : null }));
-  };
-  const assignEnclosure = async (caseCode: string, enclosureId: string) => {
-    await persistEnclosures(assignWardToEnclosure(state.profile?.enclosures ?? [], caseCode, enclosureId));
   };
   const requireManagedAnimal = (animalId: string) => {
     const animal = state.animals.find(item => item.id === animalId);
@@ -144,34 +144,20 @@ export function useWorkspaceData(route = "") {
    * The appended row is the real database row, not a fabricated draft. */
   const saveAnimal = async (payload: WardInsert, files: File[], animalId?: string): Promise<string> => {
     if (!userId) throw new Error("Für die Aufnahme wird ein angemeldetes Konto benötigt.");
-    if (animalId) requireManagedAnimal(animalId);
-    else if (!canCreateAnimal(auth)) throw new Error("Für die Aufnahme fehlt ein freigegebener Zugang oder eine Zuständigkeit.");
-    const uploaded: string[] = [];
-    try {
-      for (const file of files) {
-        const image = await sniffImage(file);
-        if (!image) throw new Error(`${file.name}: Bitte ein unterstütztes Bild bis 10 MB auswählen.`);
-        const path = `${userId}/${uploadId()}.${image.ext}`;
-        const { error } = await client.storage.from("ward-images").upload(path, file, { contentType: image.mime, upsert: false });
-        if (error) throw error;
-        uploaded.push(path);
-      }
-      const row = { ...payload, images: [...(payload.images ?? []), ...uploaded] };
-      if (animalId) {
-        const { data, error } = await client.from("ward_listings").update(row).eq("id", animalId).select("*").single();
-        if (error) throw error;
-        commit(s => ({ ...s, animals: s.animals.map(a => a.id === animalId ? { ...a, ...(data as WardRow) } : a) }));
-        return data.id;
-      }
-      const { data, error } = await client.from("ward_listings").insert({ ...row, owner_id: userId, shelter_id: auth.isEinrichtung ? state.shelter?.id ?? null : null }).select("*").single();
-      if (error) throw error;
-      commit(s => ({ ...s, animals: [...s.animals.filter(animal => animal.id !== data.id), { ...(data as WardRow), owned: true }] }));
-      return data.id;
-    } catch (error) {
-      if (uploaded.length) await client.storage.from("ward-images").remove(uploaded).catch(() => {});
-      throw error;
-    }
+    const existing = animalId ? requireManagedAnimal(animalId) : null;
+    if (!animalId && !canCreateAnimal(auth)) throw new Error("Für die Aufnahme fehlt ein freigegebener Zugang oder eine Zuständigkeit.");
+    const { images = [], ...values } = payload;
+    const saved = await saveWardWithPhotos(client, {
+      ownerId: userId, files, keptImages: images, originalImages: existing?.images,
+      write: animalId ? { kind: "update", id: animalId, values }
+        : { kind: "create", values: { ...values, owner_id: userId, shelter_id: auth.isEinrichtung ? state.shelter?.id ?? null : null } },
+    });
+    commit(s => ({ ...s, animals: animalId
+      ? s.animals.map(a => a.id === animalId ? { ...a, ...saved } : a)
+      : [...s.animals.filter(a => a.id !== saved.id), { ...saved, owned: true }] }));
+    return saved.id;
   };
+
   const assignOwner = async (animalId: string, ownerId: string) => {
     const animal = requireManagedAnimal(animalId);
     if (!canAssignAnimal(auth, animal, state.shelter?.id)) throw new Error("Eine direkte Zuweisung ist für deine Rolle nicht verfügbar.");
@@ -193,7 +179,7 @@ export function useWorkspaceData(route = "") {
     commit(s => ({ ...s, unread: Math.max(0, s.unread - new Set(ids).size) }));
   };
 
-  return { ...state, refreshError, reload, saveTask, toggleTask, persistEnclosures, assignEnclosure, setAnimalStatus, saveAnimal, assignOwner, decideInterest, respondToRequest, readMessages, auth };
+  return { ...state, refreshError, reload, saveTask, toggleTask, changeHousing, setAnimalStatus, saveAnimal, assignOwner, decideInterest, respondToRequest, readMessages, auth };
 }
 export type WorkspaceData = ReturnType<typeof useWorkspaceData>;
 

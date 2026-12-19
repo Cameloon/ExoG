@@ -18,7 +18,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { sniffImage, sniffDocument, uploadId } from "@/lib/uploads";
+import { sniffDocument, uploadId } from "@/lib/uploads";
+import { saveWardWithPhotos } from "@/lib/ward-photos";
 import { SpeciesInput } from "@/components/SpeciesInput";
 import { LoadingSnake } from "@/components/ui/loading-snake";
 import { ShieldCheck, Lock, AlertTriangle, Plus, X, ImagePlus, Truck, FileCheck2, Pencil, Search } from "lucide-react";
@@ -371,36 +372,6 @@ const Wards = () => {
     if (!user) return;
     setSubmitting(true);
 
-    const uploadedPaths: string[] = [];
-    const cleanupUploads = async () => {
-      if (uploadedPaths.length > 0) {
-        await supabase.storage.from("ward-images").remove(uploadedPaths).catch(() => {});
-      }
-    };
-    const removedImages = editTarget
-      ? (editTarget.images ?? []).filter((path) => !keptImages.includes(path))
-      : [];
-    for (const file of newFiles) {
-      const img = await sniffImage(file);
-      if (!img) {
-        setSubmitting(false);
-        await cleanupUploads();
-        toast({ title: "Ungültiges Bild", description: `${file.name}: nur JPG/PNG/WebP/GIF/AVIF bis 10 MB.`, variant: "destructive" });
-        return;
-      }
-      const path = `${user.id}/${uploadId()}.${img.ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("ward-images")
-        .upload(path, file, { contentType: img.mime, upsert: false });
-      if (upErr) {
-        setSubmitting(false);
-        await cleanupUploads();
-        toast({ title: "Bild-Upload fehlgeschlagen", description: upErr.message, variant: "destructive" });
-        return;
-      }
-      uploadedPaths.push(path);
-    }
-
     const payload = {
       // Staff (admin/shelter/gov) may assign the ward to an approved sentinel
       // via the approved-sentinel picker; default is keeping the current owner.
@@ -424,26 +395,22 @@ const Wards = () => {
       legal_custody: values.legal_custody,
       quarantine_status: values.quarantine_status,
       quarantine_until: values.quarantine_until ? new Date(values.quarantine_until).toISOString() : null,
-      images: [...keptImages, ...uploadedPaths],
     };
-    const { data: savedWard, error } = editTarget
-      ? await supabase.from("ward_listings").update(payload).eq("id", editTarget.id).select("*").single()
-      : await supabase.from("ward_listings").insert(payload).select("*").single();
-    setSubmitting(false);
-    if (error) {
-      // Remove orphaned uploads so a failed insert doesn't leak storage.
-      await cleanupUploads();
-      toast({ title: "Konnte nicht speichern", description: error.message, variant: "destructive" });
-      return;
+    try {
+      const savedWard = await saveWardWithPhotos(supabase, {
+        ownerId: user.id, files: newFiles, keptImages, originalImages: editTarget?.images ?? [],
+        write: editTarget ? { kind: "update", id: editTarget.id, values: payload } : { kind: "create", values: payload },
+      });
+      toast({ title: editTarget ? "Tier aktualisiert" : "Tier aufgenommen", description: "Tierdaten und Aufnahmegrund gespeichert." });
+      if (withDocuments) openDocuments(savedWard as Ward);
+      setShowForm(false);
+      setEditTarget(null);
+      void loadWards(true);
+    } catch (error) {
+      toast({ title: "Konnte nicht speichern", description: error instanceof Error ? error.message : "Tierdaten konnten nicht gespeichert werden.", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
     }
-    toast({ title: editTarget ? "Tier aktualisiert" : "Tier aufgenommen", description: "Tierdaten und Aufnahmegrund gespeichert." });
-    if (withDocuments && savedWard) openDocuments(savedWard as Ward);
-    setShowForm(false);
-    setEditTarget(null);
-    if (removedImages.length > 0) {
-      await storage.from("ward-images").remove(removedImages).catch(() => {});
-    }
-    void loadWards(true);
   };
 
   const submitInterest = async (wardId: string) => {

@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { sniffImage, uploadId } from "@/lib/uploads";
+import { saveWardWithPhotos } from "@/lib/ward-photos";
 import { RegionSelect } from "@/components/RegionSelect";
 import { WorkspaceSelect } from "@/components/workspace/WorkspaceSelect";
 import { BUNDESLAENDER } from "@/lib/germanRegions";
@@ -159,31 +159,6 @@ export const WardManager = ({ shelterId }: { shelterId: string | null }) => {
     e.preventDefault();
     if (!user) return;
     setSubmitting(true);
-    const uploadedPaths: string[] = [];
-    const cleanupUploads = async () => {
-      if (uploadedPaths.length > 0) {
-        await supabase.storage.from("ward-images").remove(uploadedPaths).catch(() => {});
-      }
-    };
-    for (const file of pendingImages) {
-      const img = await sniffImage(file);
-      if (!img) {
-        setSubmitting(false);
-        await cleanupUploads();
-        toast({ title: "Ungültiges Bild", description: `${file.name}: nur JPG/PNG/WebP/GIF/AVIF bis 10 MB.`, variant: "destructive" });
-        return;
-      }
-      const path = `${user.id}/${uploadId()}.${img.ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("ward-images").upload(path, file, { contentType: img.mime, upsert: false });
-      if (upErr) {
-        setSubmitting(false);
-        await cleanupUploads();
-        toast({ title: "Bild-Upload fehlgeschlagen", description: upErr.message, variant: "destructive" });
-        return;
-      }
-      uploadedPaths.push(path);
-    }
     const payload = {
       owner_id: user.id,
       shelter_id: shelterId,
@@ -201,20 +176,22 @@ export const WardManager = ({ shelterId }: { shelterId: string | null }) => {
       space_requirements: form.space_requirements.trim(),
       region: form.region.trim() || null,
       urgency: form.urgency || "standard",
-      images: [...carriedImages, ...uploadedPaths],
     };
-    const { data: created, error } = await supabase.from("ward_listings").insert(payload).select("id, case_code").single();
-    setSubmitting(false);
-    if (error) {
-      await cleanupUploads();
-      toast({ title: "Konnte nicht speichern", description: error.message, variant: "destructive" });
-      return;
+    try {
+      const created = await saveWardWithPhotos(supabase, {
+        ownerId: user.id, files: pendingImages, keptImages: carriedImages,
+        write: { kind: "create", values: payload },
+      });
+      toast({ title: "Tier erfasst", description: "Sichtbar nur für vetted Stewards." });
+      setShowForm(false);
+      resetForm();
+      void loadWards();
+      navigate(`/wards?search=${encodeURIComponent(created.case_code)}&documents=${created.id}`);
+    } catch (error) {
+      toast({ title: "Konnte nicht speichern", description: error instanceof Error ? error.message : "Tierdaten konnten nicht gespeichert werden.", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
     }
-    toast({ title: "Tier erfasst", description: "Sichtbar nur für vetted Stewards." });
-    setShowForm(false);
-    resetForm();
-    void loadWards();
-    if (created) navigate(`/wards?search=${encodeURIComponent(created.case_code)}&documents=${created.id}`);
   };
 
   const update = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((p) => ({ ...p, [k]: v }));

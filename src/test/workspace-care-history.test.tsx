@@ -5,7 +5,7 @@ import { fetchCareLogPage, type CareLogCursor } from "@/lib/care-logs";
 import type { CareLog } from "@/lib/dashboard-data";
 
 vi.mock("@/integrations/external/supabase", () => ({ useExternalSupabase: () => client }));
-vi.mock("@/lib/care-logs", () => ({ fetchCareLogPage: vi.fn() }));
+vi.mock("@/lib/care-logs", () => ({ fetchCareLogPage: vi.fn(), fetchFeedingStats30d: async () => ({ accepted: 0, partial: 0, refused: 0, withoutResult: 0 }) }));
 const client = {};
 const log = (note: string): CareLog => ({ type: "Beobachtung", note, signature: note, ts: "06.12.26", author: "Pflegestelle" });
 const cursor: CareLogCursor = { createdAt: "2026-12-06T09:00:00Z", id: "last-row" };

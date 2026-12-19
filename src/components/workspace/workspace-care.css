@@ -31,3 +31,10 @@
 .workspace-document-choices button{justify-content:flex-start;text-align:left;letter-spacing:.08em}
 .workspace-document-choices button[aria-pressed=true]{background:hsl(var(--secondary))}
 @media(max-width:600px){.workspace-document-choices{grid-template-columns:minmax(0,1fr)}}
+.care-health-summary{padding:16px 18px;border-bottom:1px solid hsl(var(--border));background:hsl(var(--surface))}
+.care-health-summary h3{font-size:13px;font-weight:600;color:hsl(var(--foreground))}
+.care-health-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:12px}
+.care-health-facts span{display:grid;gap:4px;font-size:11px;color:hsl(var(--muted-foreground))}
+.care-health-facts strong{font-size:12px;font-weight:600;color:hsl(var(--foreground))}
+.care-weight-trend{margin-top:14px}.care-weight-trend svg{display:block;width:100%;height:72px;color:hsl(var(--primary));border-bottom:1px solid hsl(var(--border))}
+.care-weight-trend small{display:block;margin-top:5px;font-size:10px;color:hsl(var(--muted-foreground))}

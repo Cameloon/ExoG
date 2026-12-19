@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, FilePlus2, History, Save, Search, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,8 +7,8 @@ import { CATALOG, DOC_GROUPS, STATUS_HINT, STATUS_LABEL, animalsForRegister, gro
 import { aggregateDocumentNeeds, fetchCitesReferences, type CitesReference } from "@/lib/documents/cites-assessment";
 import type { DocumentOrganization } from "@/lib/documents/generic-document";
 import { ARCHIVE_STATUS_LABEL, archivedPayload, documentVersions, fetchDocumentArchive, latestDocuments, type ArchivedDocument } from "@/lib/documents/archive";
-import { archiveAndExport, exportArchivedDocument, retryDocumentExport, saveDocumentVersion, type DocumentExportResult, type DocumentVersionInput } from "@/lib/documents/workflow";
-import { createDocumentDraft, documentDraftDirty, documentDraftKey, documentDraftReducer } from "@/lib/documents/drafts";
+import { exportArchivedDocument } from "@/lib/documents/workflow";
+import { useDocumentDrafts } from "@/lib/documents/useDocumentDrafts";
 import type { CaseFileWithAnimals } from "@/lib/case-files";
 import { WorkspaceSelect } from "./WorkspaceSelect";
 import { useExternalSupabase } from "@/integrations/external/supabase";
@@ -166,18 +166,16 @@ export function WorkspaceDocumentCatalog({ data, animal, caseFile, scope: reques
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState((initial && templates.some((template) => template.id === initial.id) ? initial.id : undefined) ?? templates.find((template) => recommended.has(template.id) && !template.existing)?.id ?? templates[0]?.id ?? "");
   const selected = templates.find((template) => template.id === selectedId) ?? templates[0];
-  const [drafts, dispatchDraft] = useReducer(documentDraftReducer, {});
-  const contextId = scope === "case"
-    ? JSON.stringify([caseFile?.id ?? "", [...new Set(caseFile?.wardIds ?? [])].sort()])
-    : scope === "animal" ? animal?.id ?? "" : data.shelter?.id ?? data.auth.user?.id ?? "";
-  const draftKey = documentDraftKey(data.auth.user?.id ?? "", scope, contextId, selected?.id ?? "");
-  const draft = drafts[draftKey] ?? createDocumentDraft(selected ? formDefaults(selected, caseFile, animals) : {}, documentCase?.authorityReference, documentCase?.authorityName);
-  const { values, reference, recipient, status, supersedesId, pendingExport, notice, error } = draft;
-  const dirty = documentDraftDirty(draft);
-  const updateDraft = (content: Partial<Pick<typeof draft, "values" | "reference" | "recipient" | "status">>) => dispatchDraft({ type: "edit", key: draftKey, initial: draft, content });
-  const setNotice = (notice: string) => dispatchDraft({ type: "feedback", key: draftKey, initial: draft, notice });
-  const setError = (error: string) => dispatchDraft({ type: "feedback", key: draftKey, initial: draft, error });
-  const acknowledge = (revisionId: string | null, input: DocumentVersionInput, revision = draft.revision) => dispatchDraft({ type: "acknowledge", key: draftKey, initial: draft, revision, revisionId, input });
+  const drafts = useDocumentDrafts(client, data.auth.user?.id ?? "", data.shelter?.id);
+  const draftInput = (template: CatalogTemplate) => ({
+    template, values: formDefaults(template, caseFile, animals), animals, caseFile: documentCase, organization,
+    reference: documentCase?.authorityReference, recipient: documentCase?.authorityName, status: "draft" as const, scope,
+  });
+  const draft = drafts.open(draftInput(selected));
+  const { values, reference, recipient, status, hasVersion, pendingExport, notice, error } = draft;
+  const updateDraft = draft.update;
+  const setNotice = (notice: string) => draft.feedback({ notice });
+  const setError = (error: string) => draft.feedback({ error });
   const [busy, setBusy] = useState(false);
   const [archive, setArchive] = useState<ArchivedDocument[]>([]);
   const [archiveError, setArchiveError] = useState("");
@@ -194,7 +192,7 @@ export function WorkspaceDocumentCatalog({ data, animal, caseFile, scope: reques
   }, [data.auth.user, client]);
 
   useEffect(() => { void loadArchive(); }, [loadArchive]);
-  useWorkspaceDraft(Object.values(drafts).some(documentDraftDirty), busy);
+  useWorkspaceDraft(drafts.dirty, busy);
 
   const visible = templates.filter((template) => template.group === group && `${template.title} ${template.legalBasis} ${template.purpose}`.toLocaleLowerCase("de").includes(search.trim().toLocaleLowerCase("de")));
   const setValue = (key: string, value: string) => {
@@ -204,18 +202,11 @@ export function WorkspaceDocumentCatalog({ data, animal, caseFile, scope: reques
   const missingFields = selected ? selected.fields.filter((field) => field.required && !values[field.key]?.trim()).map((field) => field.label) : [];
   const contextFilter = caseFile ? { caseFileId: caseFile.id } : scope === "organization" ? { scope: "organization" as const } : animal ? { wardId: animal.id } : { scope };
   const contextLabel = caseFile ? caseFile.reference : scope === "organization" ? organization.name : animal ? animal.case_code : "";
-  const documentInput: DocumentVersionInput = {
-    template: selected, values, animals, caseFile: documentCase, organization,
-    reference, recipient, status, scope, supersedesId,
-  };
-
   const save = async () => {
     if (busy || !selected || pendingExport) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const input = { ...structuredClone(documentInput), generatedAt: new Date().toISOString() };
-      const revisionId = await saveDocumentVersion(client, input);
-      acknowledge(revisionId, input);
+      await draft.save();
       setNotice("Version im Archiv gespeichert. Ein Download ist weiterhin kein amtlicher Eingangsnachweis.");
       await loadArchive();
     } catch (err) {
@@ -229,16 +220,10 @@ export function WorkspaceDocumentCatalog({ data, animal, caseFile, scope: reques
     if (busy || !selected) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const revision = pendingExport?.revision ?? draft.revision;
-      const input = pendingExport?.input ?? (!dirty && draft.savedInput ? draft.savedInput : { ...structuredClone(documentInput), generatedAt: new Date().toISOString() });
-      const attempt = pendingExport
-        ? await retryDocumentExport(pendingExport.result)
-        : await archiveAndExport(client, input, dirty || !supersedesId);
-      const result = { ...attempt, revisionId: attempt.revisionId ?? (!dirty ? supersedesId : null) };
-      dispatchDraft({ type: "feedback", key: draftKey, initial: draft, pendingExport: result.outcome === "export-failed" ? { result, revision, input } : null });
+      const result = await draft.download();
+      if (!result) return;
       if (result.archiveUnavailable) setArchiveError("Nicht archiviert: Die Datenbankmigration 00043 fehlt.");
-      if (result.revisionId || result.outcome === "exported") acknowledge(result.revisionId, input, revision);
-      if (result.revisionId && !pendingExport) await loadArchive();
+      if (result.archiveChanged) await loadArchive();
       if (result.outcome === "export-failed") {
         setError(result.revisionId
           ? "Version im Archiv gespeichert, Download fehlgeschlagen. Erneut herunterladen verwendet genau diese Version und erzeugt keinen weiteren Archiveintrag."
@@ -271,20 +256,9 @@ export function WorkspaceDocumentCatalog({ data, animal, caseFile, scope: reques
   const loadVersion = (row: ArchivedDocument) => {
     const template = templateById(row.template_id);
     if (!template) return;
-    const stored = archivedPayload(row);
+    if (!drafts.open(draftInput(template)).loadVersion(row)) return;
     setGroup(template.group);
     setSelectedId(template.id);
-    const key = documentDraftKey(data.auth.user?.id ?? "", scope, contextId, template.id);
-    if (drafts[key]?.pendingExport) return;
-    const initial = createDocumentDraft(stored.values);
-    const archivedAnimalIds = new Set(row.animal_ids);
-    const currentAnimalIds = new Set(animals.map((item) => item.id));
-    const sameContext = row.scope === scope
-      && row.ward_id === (scope === "animal" ? animal?.id ?? null : null)
-      && row.case_file_id === (scope === "case" ? caseFile?.id ?? null : null)
-      && archivedAnimalIds.size === currentAnimalIds.size && [...archivedAnimalIds].every((id) => currentAnimalIds.has(id));
-    dispatchDraft({ type: "edit", key, initial, content: { values: stored.values, reference: row.reference ?? "", recipient: row.recipient ?? "", status: "draft", supersedesId: sameContext ? row.id : null } });
-    dispatchDraft({ type: "feedback", key, initial, notice: sameContext ? `Version ${row.version} geladen. Speichern erzeugt eine neue Version.` : "Angaben übernommen. Die Tierzuordnung hat sich geändert; Speichern erzeugt ein neues Dokument." });
     requestAnimationFrame(() => document.getElementById("doc-catalog-editor")?.scrollIntoView({ block: "start", behavior: preferredScrollBehavior() }));
   };
 
@@ -378,7 +352,7 @@ export function WorkspaceDocumentCatalog({ data, animal, caseFile, scope: reques
         {notice && <p className="doc-notice" role="status">{notice}</p>}
 
         <div className="doc-catalog-actions">
-          <Button type="button" variant="outline" disabled={busy || Boolean(pendingExport)} onClick={() => void save()}><Save className="mr-2 h-4 w-4" />{supersedesId ? "Neue Version speichern" : "Im Archiv speichern"}</Button>
+          <Button type="button" variant="outline" disabled={busy || Boolean(pendingExport)} onClick={() => void save()}><Save className="mr-2 h-4 w-4" />{hasVersion ? "Neue Version speichern" : "Im Archiv speichern"}</Button>
           <Button type="button" disabled={busy} onClick={() => void download()}><Download className="mr-2 h-4 w-4" />{busy ? "Wird erstellt …" : pendingExport ? "Export erneut herunterladen" : "PDF + Daten erstellen"}</Button>
         </div>
         <p className="doc-legal-note">Entwurf, kein amtlicher Bescheid und kein Nachweis eines Behördencingangs. Pflichtangaben, Nachweise, Unterschriften und Zuständigkeiten sind vor Weitergabe zu prüfen.</p>
@@ -397,8 +371,8 @@ export function RegisterStation({ data }: { data: WorkspaceData }) {
   const organization = useMemo(() => organisationOf(data), [data]);
   const animals = useMemo(() => data.animals.filter((animal) => animal.owned).map((animal) => toDocumentAnimal(animal, organization.name)), [data.animals, organization.name]);
   const templates = CATALOG.filter((template) => template.register);
-  const [pendingExports, setPendingExports] = useState<Record<string, DocumentExportResult>>({});
-  const exportKey = (template: CatalogTemplate) => documentDraftKey(data.auth.user?.id ?? "", "register", data.shelter?.id ?? data.auth.user?.id ?? "", template.id);
+  const drafts = useDocumentDrafts(client, data.auth.user?.id ?? "", data.shelter?.id);
+  const registerDraft = (template: CatalogTemplate) => drafts.open({ template, values: {}, animals, organization, status: "draft", scope: "register" });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -422,17 +396,10 @@ export function RegisterStation({ data }: { data: WorkspaceData }) {
 
   const download = async (template: CatalogTemplate) => {
     if (busy) return;
-    const key = exportKey(template);
-    const pending = pendingExports[key];
     setBusy(template.id); setError(""); setNotice("");
     try {
-      const result = pending ? await retryDocumentExport(pending) : await archiveAndExport(client, { template, values: {}, animals, organization, status: "draft", scope: "register" });
-      setPendingExports((current) => {
-        const next = { ...current };
-        if (result.outcome === "export-failed") next[key] = result;
-        else delete next[key];
-        return next;
-      });
+      const result = await registerDraft(template).download();
+      if (!result) return;
       if (result.archiveUnavailable) setArchiveError("Nicht archiviert: Migration 00043 fehlt.");
       if (result.revisionId) await loadArchive();
       if (result.outcome === "export-failed") {
@@ -466,7 +433,7 @@ export function RegisterStation({ data }: { data: WorkspaceData }) {
     <header><div><p className="doc-kicker">Gesetzliche Register</p><h3>Bestand und Bewegungen aus den vorhandenen Tierakten</h3><p>Die Register werden bei jedem Export neu aus dem aktuellen Datenbestand erzeugt. Sie ersetzen kein amtliches Bestandsbuch und keine Meldung an eine Behörde.</p></div><span>{animals.length} {plural(animals.length, "eigenes Tier", "eigene Tiere")}</span></header>
     <div className="register-cards">{templates.map((template) => <article key={template.id}>
       <div><span className={`doc-chip doc-chip-${template.status.replace("/", "")}`}>{STATUS_LABEL[template.status]}</span><h4>{template.title}</h4><p>{template.purpose}</p><small>{template.legalBasis}</small></div>
-      <footer><strong>{countFor(template)} {plural(countFor(template), "Eintrag", "Einträge")}</strong><Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void download(template)}><Download className="mr-1 h-3.5 w-3.5" />{pendingExports[exportKey(template)] ? "Export erneut herunterladen" : "Register erstellen"}</Button></footer>
+      <footer><strong>{countFor(template)} {plural(countFor(template), "Eintrag", "Einträge")}</strong><Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void download(template)}><Download className="mr-1 h-3.5 w-3.5" />{registerDraft(template).pendingExport ? "Export erneut herunterladen" : "Register erstellen"}</Button></footer>
     </article>)}</div>
     {error && <p className="doc-error" role="alert">{error}</p>}
     {notice && <p className="doc-notice" role="status">{notice}</p>}

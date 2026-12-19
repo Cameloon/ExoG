@@ -275,6 +275,60 @@ assert.equal((await query("select tier from public.sentinel_applications where u
 assert.equal((await query("select count(*)::int n from public.application_audit_log where notes like '%Nachweise geprüft%'"))[0].n,1);
 console.log('Atomic address review and immutable reviewed request passed');
 
+const flowWard = '48000000-0000-0000-0000-000000000001';
+await actor('shelter','einrichtung');
+await db.exec(`insert into public.ward_listings(id,owner_id,shelter_id,case_code,common_name,background,care_requirements,space_requirements,region,intake_type,origin_context)
+  values ('${flowWard}','sentinel','${shelter}','WARD-FLOW','Flow animal','b','c','s','Bayern','transferred','Pflegestelle A')`);
+assert.deepEqual((await query(`select kind from public.ward_flow_events where ward_id='${flowWard}'`)).map(row => row.kind), ['created']);
+await actor('sentinel');
+assert.deepEqual((await query(`select template_id from public.document_archive where ward_id='${flowWard}' order by template_id`)).map(row => row.template_id),
+  ['tier-aufnahme', 'tier-herkunft', 'tier-wardflow']);
+await db.exec(`update public.ward_listings set background='unrelated edit' where id='${flowWard}'`);
+assert.equal((await query(`select count(*)::int as n from public.ward_flow_events where ward_id='${flowWard}'`))[0].n, 1);
+await db.exec(`update public.ward_listings set origin_context='Pflegestelle B' where id='${flowWard}'`);
+await db.exec(`update public.ward_listings set status='placed' where id='${flowWard}'`);
+await db.exec(`update public.ward_listings set legal_custody=true, quarantine_status='in_quarantine' where id='${flowWard}'`);
+await db.exec(`update public.ward_listings set shelter_id=null where id='${flowWard}'`);
+assert.deepEqual((await query(`select kind from public.ward_flow_events where ward_id='${flowWard}' order by occurred_at, id`)).map(row => row.kind).sort(),
+  ['created', 'custody_changed', 'origin_changed', 'quarantine_changed', 'station_changed', 'status_changed']);
+assert.equal((await query(`select count(*)::int as n from public.document_archive where ward_id='${flowWard}' and template_id='tier-abgabe'`))[0].n, 1);
+assert.equal((await query(`select count(*)::int as n from public.document_archive where ward_id='${flowWard}' and template_id in ('tier-verwahrstatus','tier-quarantaene')`))[0].n, 2);
+await denied(`insert into public.ward_flow_events(ward_id,kind,actor_name,owner_after,details) values ('${flowWard}','created','Fake','sentinel','{}')`);
+await actor('admin','admin');
+await db.exec(`update public.ward_listings set owner_id='sentinel2' where id='${flowWard}'`);
+assert.equal((await query(`select count(*)::int as n from public.ward_flow_events where ward_id='${flowWard}' and kind='responsibility_changed'`))[0].n, 1);
+await actor('sentinel');
+assert.equal((await query(`select count(*)::int as n from public.document_archive where ward_id='${flowWard}' and owner_id='sentinel' and template_id='tier-abgabe'`))[0].n, 2);
+await actor('sentinel2');
+assert.equal((await query(`select count(*)::int as n from public.document_archive where ward_id='${flowWard}' and owner_id='sentinel2' and template_id='tier-aufnahme'`))[0].n, 1);
+assert.equal((await query(`select count(*)::int as n from public.ward_flow_events where ward_id='${flowWard}' and kind='responsibility_changed'`))[0].n, 1);
+assert.equal((await query(`select count(*)::int as n from public.ward_flow_events where ward_id='${flowWard}'`))[0].n, 7);
+assert.equal((await query(`select data#>>'{values,createdBy}' as creator from public.document_archive where ward_id='${flowWard}' and owner_id='sentinel2' and template_id='tier-wardflow' limit 1`))[0].creator, 'Shelter');
+await actor('ordinary');
+assert.equal((await query(`select count(*)::int as n from public.ward_flow_events where ward_id='${flowWard}'`))[0].n, 0);
+console.log('Ward-flow events, event-specific drafts, transfer snapshots and participant isolation passed');
+
+// A baseline explicitly means the original creator is unknown, even after edits.
+await db.exec('reset role');
+await db.exec(`update public.ward_flow_events set kind='baseline',
+  details=jsonb_set(details, '{createdBy}', '"Nicht dokumentiert"'::jsonb)
+  where ward_id='${flowWard}' and kind='created'`);
+await actor('sentinel2');
+await db.exec(`update public.ward_listings set origin_context='Neue Herkunft' where id='${flowWard}'`);
+assert.equal((await query(`select details->>'createdBy' as creator from public.ward_flow_events
+  where ward_id='${flowWard}' and kind='origin_changed' order by occurred_at desc limit 1`))[0].creator, 'Nicht dokumentiert');
+
+const recurringDuty = '49000000-0000-0000-0000-000000000001';
+await db.exec(`insert into public.duties(id,owner_id,title,category,priority,recurrence_days)
+  values ('${recurringDuty}','sentinel2','Recurring regression','Klima','normal',7)`);
+await db.exec(`update public.duties set done=true where id='${recurringDuty}'`);
+assert.equal((await query("select count(*)::int n from public.duties where title='Recurring regression' and not done"))[0].n, 1);
+await db.exec(`update public.duties set done=false where id='${recurringDuty}'`);
+await db.exec(`update public.duties set done=true where id='${recurringDuty}'`);
+assert.equal((await query("select count(*)::int n from public.duties where title='Recurring regression'"))[0].n, 2);
+console.log('Unknown baseline creator retained and recurring completion creates one successor');
+await actor('ordinary');
+
 await denied("select public.delete_account_data('victim')");
 await db.exec('reset role');
 await db.exec(`insert into public.application_audit_log(application_id,actor_id,action)

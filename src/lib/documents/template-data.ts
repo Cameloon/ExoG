@@ -72,6 +72,25 @@ const markerId: CatalogField = { key: "markerId", label: "Kennzeichen / Transpon
 
 export const CATALOG: CatalogTemplate[] = [
   {
+    id: "tier-wardflow", title: "Ward-Verlaufsbericht", group: "tier", status: "E",
+    legalBasis: "Interne Verlaufsdokumentation",
+    purpose: "Aufnahme, Herkunft, Zuständigkeit und Verbleib anhand erfasster Vorgänge nachvollziehen. Ein Wechsel der zuständigen Stelle belegt keinen Eigentumswechsel.",
+    scopes: ["animal"],
+    fields: [
+      { key: "eventType", label: "Vorgang", required: true },
+      { key: "eventDate", label: "Erfasst am", type: "date", required: true },
+      { key: "recordedBy", label: "Erfasst durch" },
+      { key: "createdBy", label: "Tierakte angelegt durch" },
+      { key: "createdAt", label: "Tierakte angelegt am", type: "date" },
+      { key: "origin", label: "Herkunft / vorherige Stelle", type: "textarea" },
+      { key: "previousHolder", label: "Bisher zuständige Stelle" },
+      { key: "currentHolder", label: "Jetzt zuständige Stelle" },
+      { key: "destination", label: "Verbleib / Ziel" },
+      { key: "statusChange", label: "Statusänderung" },
+      notes,
+    ],
+  },
+  {
     id: "tier-stammblatt", title: "Tierstammblatt / Tierakte", group: "tier", status: "B/E",
     legalBasis: "§ 2 TierSchG; Art. 102 VO (EU) 2016/429 (Aufzeichnungen)",
     purpose: "Identifikation, Herkunft, Rechtsstatus, Haltung, Gesundheit und Verbleib eines Tieres zusammenführen.",
@@ -86,7 +105,14 @@ export const CATALOG: CatalogTemplate[] = [
     id: "tier-aufnahme", title: "Aufnahme / Abgabe", group: "tier", status: "E",
     legalBasis: "§ 2 TierSchG; betriebliche Nachweisführung",
     purpose: "Tatsächlichen Gewahrsamswechsel mit Datum, Herkunft, Zustand und übergebender Person dokumentieren.",
-    scopes: ["animal", "case"], fields: [], existing: "intake",
+    scopes: ["animal", "case"], existing: "intake",
+    fields: [
+      { key: "sourceName", label: "Übergebende Stelle / Person", required: true },
+      { key: "documentDate", label: "Übernahme am", type: "date", required: true },
+      { key: "handoverLocation", label: "Ort der Übernahme" },
+      { key: "animalCondition", label: "Zustand bei Übernahme", type: "textarea" },
+      notes,
+    ],
   },
   {
     id: "tier-verwahrstatus", title: "Eigentums- und Verwahrstatusblatt", group: "tier", status: "E",

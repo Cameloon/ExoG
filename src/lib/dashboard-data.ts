@@ -47,7 +47,7 @@ export const CASES: CaseRecord[] = [
 export interface CareLog {
   ts: string;
   author: string;
-  type: "Fütterung" | "Medizin" | "Beobachtung" | "Klima" | "Reinigung";
+  type: "Fütterung" | "Medizin" | "Beobachtung" | "Klima" | "Reinigung" | "Häutung" | "Gewicht";
   note: string;
   /** Pflicht-Begründung pro Eintrag */
   rationale?: string;
@@ -57,6 +57,11 @@ export interface CareLog {
     humidity?: number; // %
     feedItem?: string;
     feedAmountG?: number;
+    feedOutcome?: "angenommen" | "verweigert" | "teilweise";
+    enclosureId?: string;
+    enclosureLabel?: string;
+    weightG?: number;
+    shedStatus?: "vollständig" | "unvollständig" | "begonnen";
     behavior?: "ruhig" | "aktiv" | "aggressiv" | "apathisch" | "stressbereit";
   };
   /** Auto-Signatur (Hash-Kurzform) */
@@ -180,6 +185,7 @@ export interface Duty {
   referenceType?: "animal" | "record" | "enclosure" | "contact";
   referenceId?: string;
   referenceLabel?: string;
+  recurrenceDays?: number;
   due: string; // human readable
   dueIso: string; // for sorting
   priority: DutyPriority;

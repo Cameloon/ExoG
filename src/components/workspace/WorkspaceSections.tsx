@@ -13,6 +13,7 @@ import { catalogIdForDocumentKey } from "@/lib/documents/catalog";
 import { wardToCase } from "@/lib/care-logs";
 import { WorkbenchTasks } from "./WorkbenchTasks";
 import { WorkspaceDocumentCatalog, RegisterStation } from "./WorkspaceDocumentCatalog";
+import { WardFlowArchive } from "./WardFlowArchive";
 import { WorkspaceLink as Link } from "./WorkspaceLink";
 import { WorkspaceSelect } from "./WorkspaceSelect";
 import { useWorkspaceDraft } from "./useWorkspaceDraft";
@@ -48,14 +49,16 @@ export function TodayOverview({data,onSelect}:{data:WorkspaceData;onSelect:(anim
 }
 
 export function DocumentStation({data,animal,onSelect,initialTemplate,onEdit}:{data:WorkspaceData;animal?:WorkspaceAnimal;onSelect:(animal:WorkspaceAnimal)=>void;initialTemplate:DocumentKey|null;onEdit:()=>void}){
-  const [view,setView]=useState<"record"|"register"|"operations">("record");
-  return <section className="document-station"><header className="document-station-head"><div><h2>Vom Vorgang zur fertigen Unterlage</h2><p>Registervorlage wählen, Falldaten automatisch übernehmen, Version archivieren und Paket herunterladen.</p></div><label>Tier / Fall<WorkspaceSelect aria-label="Tier für Dokumente" value={animal?.id??""} onChange={value=>{const a=data.animals.find(w=>w.id===value);if(a)onSelect(a);}}><option value="" disabled>Tier auswählen</option>{data.animals.map(a=><option key={a.id} value={a.id}>{a.common_name} · {a.case_code}</option>)}</WorkspaceSelect></label></header>
+  const [view,setView]=useState<"record"|"flow"|"register"|"operations">("record");
+  return <section className="document-station"><header className="document-station-head"><div><h2>Vom Ward-Ereignis zur Unterlage</h2><p>Aufnahme, Herkunft, Zuständigkeit und Statusänderungen erzeugen prüfbare Entwürfe. Weitere Vorlagen kannst du gezielt ergänzen.</p></div><label>Tier / Fall<WorkspaceSelect aria-label="Tier für Dokumente" value={animal?.id??""} onChange={value=>{const a=data.animals.find(w=>w.id===value);if(a)onSelect(a);}}><option value="" disabled>Tier auswählen</option>{data.animals.map(a=><option key={a.id} value={a.id}>{a.common_name} · {a.case_code}</option>)}</WorkspaceSelect></label></header>
     <div className="workspace-view-switcher mt-5 mb-4" role="group" aria-label="Dokumentenbereiche">
       <button type="button" className={`workspace-view-link ${view==="record"?"is-active":""}`} aria-pressed={view==="record"} onClick={()=>setView("record")}>Tierakte</button>
+      <button type="button" className={`workspace-view-link ${view==="flow"?"is-active":""}`} aria-pressed={view==="flow"} onClick={()=>setView("flow")}>Ward-Verlauf</button>
       <button type="button" className={`workspace-view-link ${view==="register"?"is-active":""}`} aria-pressed={view==="register"} onClick={()=>setView("register")}>Register</button>
       <button type="button" className={`workspace-view-link ${view==="operations"?"is-active":""}`} aria-pressed={view==="operations"} onClick={()=>setView("operations")}>Betriebsakte</button>
     </div>
     {view==="record"&&(animal?<DocumentEditor key={animal.id} data={data} animal={animal} initialTemplate={initialTemplate} onEdit={onEdit}/>:<p className="wb-empty-inline">Wähle eine Tierakte für tierbezogene Dokumente. Die gesetzlichen Register findest du im Bereich „Register“.</p>)}
+    {view==="flow"&&<WardFlowArchive data={data}/>}
     {view==="register"&&<RegisterStation data={data}/>}
     {view==="operations"&&<WorkspaceDocumentCatalog data={data} scope="organization"/>}
   </section>;

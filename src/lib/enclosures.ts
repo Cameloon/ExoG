@@ -77,6 +77,10 @@ export function assignWardToEnclosure(
   caseCode: string,
   enclosureId: string,
 ): EnclosureSlot[] {
+  const target = enclosures.find(slot => slot.id === enclosureId);
+  if (!target) throw new Error("Anlage nicht verfügbar.");
+  if (["reinigung", "wartung"].includes(target.status)) throw new Error("Wähle eine freie, gereinigte Anlage.");
+  if (target.occupiedBy && target.occupiedBy !== caseCode) throw new Error("Jede Anlage kann nur einem Tier zugeordnet werden.");
   return enclosures.map((enclosure) => {
     const occupiedBy = enclosure.id === enclosureId
       ? caseCode

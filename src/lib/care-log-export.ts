@@ -336,10 +336,16 @@ function buildPdf({ caseRecord, logs, sentinel }: ExportInput, jsPDF: typeof imp
           `Futter: ${log.metrics.feedItem}${log.metrics.feedAmountG ? ` (${log.metrics.feedAmountG} g)` : ""}`,
         );
       if (log.metrics.behavior) parts.push(`Verhalten: ${log.metrics.behavior}`);
+      if (log.metrics.feedOutcome) parts.push(`Fütterung: ${log.metrics.feedOutcome}`);
+      if (log.metrics.weightG !== undefined) parts.push(`Gewicht: ${log.metrics.weightG} g`);
+      if (log.metrics.shedStatus) parts.push(`Häutung: ${log.metrics.shedStatus}`);
+      if (log.metrics.enclosureLabel) parts.push(`Anlage: ${log.metrics.enclosureLabel}`);
       if (parts.length) {
         doc.setTextColor(80);
-        doc.text(`Messwerte: ${parts.join("  ·  ")}`, margin, y);
-        y += 11;
+        const metricLines = doc.splitTextToSize(`Messwerte: ${parts.join("  ·  ")}`, pageW - 2 * margin);
+        ensureSpace(metricLines.length * 11);
+        doc.text(metricLines, margin, y);
+        y += metricLines.length * 11;
       }
     }
 

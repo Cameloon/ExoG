@@ -7,6 +7,7 @@ export const CARE_METRIC_RANGES = {
   tempC: { min: -50, max: 60, label: "Temperatur" },
   humidity: { min: 0, max: 100, label: "Luftfeuchte" },
   feedAmountG: { min: 0, max: 100000, label: "Futtermenge" },
+  weightG: { min: 0, max: 1000000, label: "Gewicht" },
 } as const;
 
 export type CareMetricFields = {
@@ -14,6 +15,11 @@ export type CareMetricFields = {
   humidity: string;
   feedItem: string;
   feedAmountG: string;
+  feedOutcome?: NonNullable<CareLog["metrics"]>["feedOutcome"] | "";
+  enclosureId?: string;
+  enclosureLabel?: string;
+  weightG?: string;
+  shedStatus?: NonNullable<CareLog["metrics"]>["shedStatus"] | "";
   behavior: NonNullable<CareLog["metrics"]>["behavior"] | "";
 };
 
@@ -23,6 +29,11 @@ export function careMetricsFromFields(fields: CareMetricFields): NonNullable<Car
     tempC: number(fields.tempC),
     humidity: number(fields.humidity),
     feedAmountG: number(fields.feedAmountG),
+    feedOutcome: fields.feedOutcome || undefined,
+    enclosureId: fields.enclosureId || undefined,
+    enclosureLabel: fields.enclosureLabel || undefined,
+    weightG: number(fields.weightG ?? ""),
+    shedStatus: fields.shedStatus || undefined,
     feedItem: fields.feedItem.trim() || undefined,
     behavior: fields.behavior || undefined,
   };
@@ -78,6 +89,8 @@ export const RATIONALE_RULES: Record<CareLog["type"], RationaleRule> = {
       { label: "Hygiene", any: ["desinf", "f10", "gewechsel", "ersetzt", "gespült", "gereinigt", "sterilis"] },
     ],
   },
+  Häutung: { minLen: 15, hint: "Ablauf, Vollständigkeit und mögliche Häutungsreste dokumentieren.", groups: [{ label: "Häutung", any: ["häut", "haut"] }] },
+  Gewicht: { minLen: 12, hint: "Messwert und Einordnung zum letzten Gewicht dokumentieren.", groups: [{ label: "Gewicht", any: ["gewicht", "g", "waage"] }] },
 };
 
 export type ValidationResult = {
@@ -107,6 +120,8 @@ function metricIssues(type: CareLog["type"], metrics?: CareLog["metrics"]): stri
   if (type === "Fütterung" && (typeof metrics?.feedItem !== "string" || !metrics.feedItem.trim())) {
     issues.push("Futterart fehlt (Futter/Annahme dokumentieren).");
   }
+  if (type === "Gewicht" && (typeof metrics?.weightG !== "number" || metrics.weightG <= 0)) issues.push("Gewicht fehlt (in Gramm erfassen).");
+  if (type === "Häutung" && !metrics?.shedStatus) issues.push("Häutungsstatus fehlt.");
   return issues;
 }
 

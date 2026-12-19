@@ -1,4 +1,4 @@
--- Example data for ONE existing Clerk account. Run after migrations 00001–00047
+-- Example data for ONE existing Clerk account. Run after migrations 00001–00052
 -- in a disposable Supabase project or SQL editor session with service privileges.
 -- Replace the ID below. The script refuses to run for a missing profile.
 -- Re-running adds no duplicate wards, enclosures, duties, logs, or documents.

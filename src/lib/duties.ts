@@ -12,6 +12,7 @@ type DutyRow = {
   reference_type: "animal" | "record" | "enclosure" | "contact" | null;
   reference_id: string | null;
   reference_label: string | null;
+  recurrence_days: number | null;
   title: string;
   category: string;
   priority: string;
@@ -43,6 +44,7 @@ const toDuty = (r: DutyRow): Duty => ({
   referenceType: r.reference_type ?? undefined,
   referenceId: r.reference_id ?? undefined,
   referenceLabel: r.reference_label ?? undefined,
+  recurrenceDays: r.recurrence_days ?? undefined,
   due: formatDue(r.due_at),
   dueIso: r.due_at ?? "",
   priority: r.priority as DutyPriority,
@@ -52,14 +54,13 @@ const toDuty = (r: DutyRow): Duty => ({
 
 export async function fetchDuties(client: Client, userId: string, page = 0, pageSize = 200): Promise<Duty[]> {
   const from = page * pageSize;
-  const { data, error } = await client
-    .from("duties")
-    .select("id, case_code, reference_type, reference_id, reference_label, title, category, priority, due_at, done")
+  // Selecting available columns keeps reads compatible with pre-recurrence schemas.
+  const { data, error } = await client.from("duties").select("*")
     .eq("owner_id", userId)
-    .order("created_at", { ascending: false })
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
     .range(from, from + pageSize - 1);
   if (error) throw error;
-  return ((data ?? []) as DutyRow[]).map(toDuty);
+  return (data ?? []).map(toDuty);
 }
 
 export type NewDuty = {
@@ -69,6 +70,7 @@ export type NewDuty = {
   referenceType?: "animal" | "record" | "enclosure" | "contact" | null;
   referenceId?: string | null;
   referenceLabel?: string | null;
+  recurrenceDays?: number | null;
   category: string;
   priority: DutyPriority;
   dueIso: string | null;
@@ -76,24 +78,23 @@ export type NewDuty = {
 
 export async function addDuty(client: Client, input: NewDuty): Promise<Duty> {
   const due = input.dueIso ? new Date(input.dueIso) : null;
-  const { data, error } = await client
-    .from("duties")
-    .insert({
-      owner_id: input.ownerId,
-      title: input.title,
-      case_code: input.caseCode,
-      reference_type: input.referenceType ?? null,
+  const { data, error } = await client.from("duties").insert({
+    owner_id: input.ownerId,
+    title: input.title,
+    case_code: input.caseCode,
+    category: input.category,
+    priority: input.priority,
+    due_at: due && !Number.isNaN(due.getTime()) ? due.toISOString() : null,
+    // Omit unused extensions so older schemas still accept ordinary tasks.
+    ...(input.referenceType != null && {
+      reference_type: input.referenceType,
       reference_id: input.referenceId ?? null,
       reference_label: input.referenceLabel ?? null,
-      category: input.category,
-      priority: input.priority,
-      // ponytail: guard malformed datetime-local strings instead of throwing a RangeError
-      due_at: due && !Number.isNaN(due.getTime()) ? due.toISOString() : null,
-    })
-    .select("id, case_code, reference_type, reference_id, reference_label, title, category, priority, due_at, done")
-    .single();
+    }),
+    ...(input.recurrenceDays != null && { recurrence_days: input.recurrenceDays }),
+  }).select("*").single();
   if (error) throw error;
-  return toDuty(data as DutyRow);
+  return toDuty(data);
 }
 
 export async function setDutyDone(client: Client, id: string, done: boolean): Promise<void> {

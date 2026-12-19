@@ -14,6 +14,22 @@ export type Database = {
   }
   public: {
     Tables: {
+      ward_flow_events: {
+        Row: {
+          id: string
+          ward_id: string | null
+          kind: "baseline" | "created" | "origin_changed" | "responsibility_changed" | "station_changed" | "custody_changed" | "status_changed" | "quarantine_changed"
+          actor_id: string | null
+          actor_name: string
+          owner_before: string | null
+          owner_after: string
+          details: Json
+          occurred_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       // Hand-added until types are regenerated from the live project
       // (migration 00014_care_logs.sql). Regenerate: supabase gen types.
       care_logs: {
@@ -149,6 +165,8 @@ export type Database = {
       // (migration 00016_staff_wards_and_duties.sql). Regenerate: supabase gen types.
       duties: {
         Row: {
+          recurrence_days: number | null
+          recurrence_generated: boolean
           id: string
           owner_id: string
           case_code: string | null
@@ -163,6 +181,8 @@ export type Database = {
           created_at: string
         }
         Insert: {
+          recurrence_days?: number | null
+          recurrence_generated?: boolean
           id?: string
           owner_id: string
           case_code?: string | null
@@ -177,6 +197,8 @@ export type Database = {
           created_at?: string
         }
         Update: {
+          recurrence_days?: number | null
+          recurrence_generated?: boolean
           id?: string
           owner_id?: string
           case_code?: string | null
